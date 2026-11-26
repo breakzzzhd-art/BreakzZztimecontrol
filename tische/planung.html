@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Schnellplanung & Kombi-Auswahl</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --card-bg: #1e293b;
+      --card-soft: #0f172a;
+      --border: #334155;
+      --grün: #22c55e;
+      --rot: #ef4444;
+      --gelb: #f59e0b;
+      --blau: #3b82f6;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-dark);
+      color: #fff;
+      margin: 0;
+      padding: 14px;
+    }
+
+    .top-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .title-wrap h1 { margin: 0; font-size: 20px; }
+    .title-wrap p { margin: 3px 0 0 0; font-size: 12px; color: var(--text-muted); }
+
+    .nav-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .nav-btn {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: #334155;
+      color: #fff;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+    }
+    .nav-btn.primary { background: var(--blau); }
+
+    .grid-layout {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .grid-layout { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .panel h2 { margin: 0 0 10px 0; font-size: 15px; }
+
+    .quick-times {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .quick-time-btn {
+      padding: 5px 9px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: var(--card-soft);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .quick-time-btn:hover { border-color: var(--blau); color: #fff; }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+    .field label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .field input, .field select {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: var(--card-soft);
+      color: #fff;
+      font-size: 13px;
+    }
+
+    .duration-preview {
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      color: #bfdbfe;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+
+    .btn-find {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      background: var(--blau);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      margin-bottom: 12px;
+    }
+
+    .candidates-box {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+    .candidates-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .candidate-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 430px;
+      overflow-y: auto;
+    }
+    .candidate-card {
+      background: var(--card-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .candidate-card.blocked {
+      opacity: 0.48;
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+    .candidate-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .candidate-title { font-size: 13px; font-weight: 700; }
+    .candidate-meta { font-size: 11px; color: var(--text-muted); }
+    .candidate-ok { font-size: 11px; color: #4ade80; font-weight: 600; }
+    .candidate-warn { font-size: 11px; color: #fca5a5; font-weight: 600; }
+
+    .btn-pick {
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: none;
+      background: var(--grün);
+      color: #052e16;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-pick:disabled {
+      background: #334155;
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    .settings-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--card-soft);
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    .settings-bar input[type="number"] {
+      width: 60px;
+      padding: 5px 6px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: var(--card-bg);
+      color: #fff;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .slot-block { margin-bottom: 14px; }
+    .slot-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      background: #0b1120;
+      border-left: 4px solid var(--blau);
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .slot-count { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+
+    .entry-list { display: flex; flex-direction: column; gap: 8px; }
+    .entry-card {
+      background: var(--card-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      transition: opacity 0.15s ease, filter 0.15s ease;
+    }
+    .entry-card.conflict {
+      border-color: var(--rot);
+      background: rgba(239, 68, 68, 0.08);
+    }
+    .entry-card.done { opacity: 0.55; }
+    .entry-card.left-gone {
+      opacity: 0.48;
+      filter: grayscale(0.55);
+      border-style: dashed;
+    }
+
+    .entry-main { display: flex; flex-direction: column; gap: 4px; }
+    .entry-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge-pax {
+      background: var(--blau);
+      color: #fff;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .badge-pax.big-group { background: #7c3aed; }
+    .entry-tables { font-weight: 700; font-size: 14px; }
+    .entry-time { font-size: 12px; color: var(--text-muted); }
+    .badge-gone {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+      border: 1px solid #64748b;
+      color: #cbd5e1;
+    }
+
+    .entry-status-row { display: flex; gap: 5px; flex-wrap: wrap; }
+    .st-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+    }
+    .st-pill.frei {
+      border-color: var(--grün);
+      color: #86efac;
+      background: rgba(34, 197, 94, 0.12);
+    }
+    .st-pill.dreckig {
+      border-color: var(--gelb);
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.14);
+    }
+    .st-pill.belegt, .st-pill.besetzt {
+      border-color: var(--rot);
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.14);
+    }
+
+    .entry-note { font-size: 11px; color: #fbbf24; }
+    .entry-conflict { font-size: 11px; color: #fca5a5; font-weight: 600; }
+
+    .entry-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .gone-choice-group { display: inline-flex; gap: 4px; align-items: center; }
+    .btn-mini {
+      padding: 6px 9px;
+      border-radius: 7px;
+      border: none;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: #334155;
+      text-decoration: none;
+    }
+    .btn-mini.combine { background: var(--blau); }
+    .btn-mini.ok { background: #15803d; }
+    .btn-mini.gone-btn { background: #475569; color: #f8fafc; }
+    .btn-mini.status-frei { background: #166534; color: #dcfce7; }
+    .btn-mini.status-dreckig { background: #92400e; color: #fef3c7; }
+    .btn-mini.del { background: #7f1d1d; color: #fca5a5; }
+    .empty-state {
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 16px;
+      text-align: center;
+      background: var(--card-soft);
+      border-radius: 10px;
+      border: 1px dashed var(--border);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="top-header">
+    <div class="title-wrap">
+      <h1>⚡ Schnellplanung & Kombi-Auswahl</h1>
+      <p>Zeitlimit: 2,5 Std. Standard • 3,0 Std. ab 10 Personen • Konfliktfreie Vorschläge</p>
+    </div>
+    <div class="nav-group">
+      <a href="index.html" class="nav-btn primary">🗺️ Tisch-Übersicht</a>
+      <a href="ablauf.html" class="nav-btn">⏳ Ablauf</a>
+      <a href="kombinationen.html" class="nav-btn">🧩 Kombinationen</a>
+      <button type="button" class="nav-btn" onclick="clearDoneEntries()">🧹 Erledigte weg</button>
+    </div>
+  </div>
+
+  <div class="grid-layout">
+    <div class="panel">
+      <h2>1. Gruppe & Zeit eingeben</h2>
+
+      <div class="quick-times">
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('13:00')">13:00</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('13:30')">13:30</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('14:00')">14:00</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('14:30')">14:30</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('15:00')">15:00</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('15:30')">15:30</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('16:00')">16:00</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('16:30')">16:30</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('17:00')">17:00</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('17:30')">17:30</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('18:00')">18:00</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('18:30')">18:30</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('19:00')">19:00</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('19:30')">19:30</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('20:00')">20:00</button>
+        <button type="button" class="quick-time-btn" onclick="setQuickTime('20:30')">20:30</button>
+      </div>
+
+      <div class="form-row">
+        <div class="field">
+          <label for="planDate">Datum</label>
+          <input type="date" id="planDate">
+        </div>
+        <div class="field">
+          <label for="planTime">Uhrzeit</label>
+          <input type="time" id="planTime" value="17:00" onchange="renderCandidates()">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="field">
+          <label for="planPax">Personenzahl</label>
+          <input type="number" id="planPax" min="1" max="200" value="10" oninput="updateDurationPreview(); renderCandidates();">
+        </div>
+        <div class="field">
+          <label for="planNote">Notiz (optional)</label>
+          <input type="text" id="planNote" placeholder="z. B. eng, Fenster">
+        </div>
+      </div>
+
+      <div class="duration-preview" id="durationPreview">
+        Dauer: <b>3,0 Std.</b> (ab 10 Pers.) • Zeitfenster: <b>17:00 – 20:00</b>
+      </div>
+
+      <button type="button" class="btn-find" onclick="renderCandidates()">🔍 Passende Tische & Kombis aktualisieren</button>
+
+      <div class="candidates-box">
+        <div class="candidates-header">
+          <span>2. Kombination / Tisch wählen</span>
+          <label style="font-size:11px; font-weight:600; color:var(--text-muted); cursor:pointer;">
+            <input type="checkbox" id="showBlockedToggle" onchange="renderCandidates()"> Belegte Zeiten anzeigen
+          </label>
+        </div>
+        <div class="candidate-list" id="candidateList"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="settings-bar">
+        <div>
+          <strong>Tagesplan</strong>
+          <span id="planSummaryText" style="color: var(--text-muted); margin-left: 6px;"></span>
+        </div>
+        <div>
+          <label for="minPaxFilter">Planung ab: </label>
+          <input type="number" id="minPaxFilter" min="1" max="50" value="6" onchange="saveMinPaxSetting()">
+          <span> Pers.</span>
+        </div>
+      </div>
+
+      <div id="planContainer"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue, update, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVHEdktW_PEbZ3xTIRyGAKuZoAfqfe4Cs",
+      authDomain: "tische.firebaseapp.com",
+      databaseURL: "https://tische-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "tische",
+      storageBucket: "tische.firebasestorage.app",
+      messagingSenderId: "627528184818",
+      appId: "1:627528184818:web:c8053a3966bde0120bb16b",
+      measurementId: "G-PE0LSQGJB7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const planRef = ref(db, 'restaurant/planningData');
+    const layoutRef = ref(db, 'restaurant/layoutData');
+
+    const defaultCombos = [
+      { id: 'def_65_66', mainTable: '65', addTables: ['66'], seats: 10, room: 'saal1-2', note: 'Standard 10er Saal 1' },
+      { id: 'def_1080_1081', mainTable: '1080', addTables: ['1081'], seats: 10, room: 'saal1-2', note: 'Standard 10er Saal 2' }
+    ];
+
+    const roomNames = {
+      'hr-vorne': 'Hauptraum Vorne',
+      'hr-oben': 'Hauptraum Oben',
+      'saal1-2': 'Saal 1, 2 & Büros',
+      'saal3-oben': 'Saal 3 Oben',
+      'saal3-unten': 'Saal 3 Unten',
+      'saal3-buehne': 'Saal 3 Bühne'
+    };
+
+    const defaultTablesConfig = {
+      'hr-vorne': ['1', '1001', '2', '3', '4', '5', '6', '7', '12', '1012', '2012', '13', '1013', '17', '1017', '18'],
+      'hr-oben': ['47', '48', '49', '50', '51', '46', '45', '44', '43', '42', '41', '40', '39', '30', '31', '32', '33', '34', '35', '38', '37', '36', '1037', '1038', '1048', '1049', '54', '53', '1052'],
+      'saal1-2': ['66', '67', '68', '65', '64', '63', '2062', '1062', '62', '4061', '2061', '61', '5061', '3061', '1061', '88', '89', '90', '82', '81', '80', '1082', '1081', '1080', '74', '73', '72', '70', '71', '91', '86', '87', '92', '83', '85', '84', '1083'],
+      'saal3-oben': ['252', '251', '250', '253', '256', '255', '254', '240', '241', '242', '243', '245', '244', '246'],
+      'saal3-unten': ['207', '1207', '206', '1206', '205', '1205', '204', '1204', '203', '1203', '202', '1202', '201'],
+      'saal3-buehne': ['5226', '3226', '1226', '4226', '2226', '226', '1227', '1228', '1229', '227', '228', '229', '222', '220', '221', '1220', '1221', '1222', '223', '224', '225', '1225']
+    };
+
+    const dateInput = document.getElementById('planDate');
+    const todayStr = new Date().toISOString().split('T')[0];
+    dateInput.value = todayStr;
+
+    let planState = {
+      minPax: 6,
+      entries: []
+    };
+
+    let layoutData = {
+      customTische: {},
+      deletedBaseTische: [],
+      tischPlaetze: {},
+      tischStatus: {},
+      zusammengeführteTische: {},
+      savedCombos: [],
+      deletedDefaultCombos: []
+    };
+
+    const openGonePickerIds = new Set();
+
+    function getDurationMinutes(pax) {
+      return Number(pax) >= 10 ? 180 : 150;
+    }
+
+    function timeToMinutes(hhmm) {
+      const [h, m] = (hhmm || '00:00').split(':').map(Number);
+      return (h || 0) * 60 + (m || 0);
+    }
+
+    function minutesToTime(totalMins) {
+      const wrapped = ((totalMins % 1440) + 1440) % 1440;
+      const h = String(Math.floor(wrapped / 60)).padStart(2, '0');
+      const m = String(wrapped % 60).padStart(2, '0');
+      return `${h}:${m}`;
+    }
+
+    function parseTableTokens(rawStr) {
+      return (rawStr || '')
+        .split(/[+,;\s]+/)
+        .map(t => t.trim())
+        .filter(Boolean);
+    }
+
+    function inferRoomFromTables(tablesList) {
+      const first = (tablesList || [])[0];
+      if (!first) return '';
+      for (const [rKey, list] of Object.entries(defaultTablesConfig)) {
+        if (list.includes(String(first))) return rKey;
+      }
+      if (layoutData.customTische) {
+        for (const [rKey, list] of Object.entries(layoutData.customTische)) {
+          if ((list || []).map(String).includes(String(first))) return rKey;
+        }
+      }
+      return '';
+    }
+
+    function getTableStatusInfo(tischId) {
+      const idStr = String(tischId).trim();
+      const rawStatus = (layoutData.tischStatus && layoutData.tischStatus[idStr]) || 'frei';
+      const normalized = rawStatus.toLowerCase();
+
+      let label = 'Frei';
+      let cssClass = 'frei';
+
+      if (normalized === 'dreckig') {
+        label = 'Dreckig';
+        cssClass = 'dreckig';
+      } else if (normalized === 'belegt' || normalized === 'besetzt') {
+        label = 'Besetzt';
+        cssClass = 'belegt';
+      }
+
+      const mergedSubs = layoutData.zusammengeführteTische && layoutData.zusammengeführteTische[idStr];
+      if (Array.isArray(mergedSubs) && mergedSubs.length > 0) {
+        label += ` (Kombi +${mergedSubs.join(',')})`;
+      }
+
+      return { label, cssClass };
+    }
+
+    window.setQuickTime = function(hhmm) {
+      document.getElementById('planTime').value = hhmm;
+      updateDurationPreview();
+      renderCandidates();
+    };
+
+    window.updateDurationPreview = function() {
+      const timeVal = document.getElementById('planTime').value || '17:00';
+      const paxVal = parseInt(document.getElementById('planPax').value, 10) || 6;
+      const mins = getDurationMinutes(paxVal);
+      const hoursLabel = mins === 180 ? '3,0 Std.' : '2,5 Std.';
+      const reasonLabel = paxVal >= 10 ? 'ab 10 Pers.' : 'Standard';
+      const endTime = minutesToTime(timeToMinutes(timeVal) + mins);
+
+      document.getElementById('durationPreview').innerHTML =
+        `Dauer: <b>${hoursLabel}</b> (${reasonLabel}) • Zeitfenster: <b>${timeVal} – ${endTime}</b>`;
+    };
+
+    function getTableSeats(tischId) {
+      const custom = layoutData.tischPlaetze && layoutData.tischPlaetze[tischId];
+      return custom !== undefined ? Number(custom) : 4;
+    }
+
+    function getAllCombos() {
+      const activeDefaults = defaultCombos.filter(c => !(layoutData.deletedDefaultCombos || []).includes(c.id));
+      return [...activeDefaults, ...(layoutData.savedCombos || [])];
+    }
+
+    function getActiveTablesByRoom() {
+      const deleted = new Set((layoutData.deletedBaseTische || []).map(String));
+      const result = [];
+      Object.keys(defaultTablesConfig).forEach(roomKey => {
+        const setIds = new Set();
+        (defaultTablesConfig[roomKey] || []).forEach(id => {
+          const clean = String(id).trim();
+          if (!deleted.has(clean)) setIds.add(clean);
+        });
+        ((layoutData.customTische && layoutData.customTische[roomKey]) || []).forEach(id => {
+          setIds.add(String(id).trim());
+        });
+        setIds.forEach(tId => {
+          result.push({
+            id: tId,
+            room: roomKey,
+            roomName: roomNames[roomKey] || roomKey,
+            seats: getTableSeats(tId)
+          });
+        });
+      });
+      return result;
+    }
+
+    function getBlockingEntries(dateStr, startMins, endMins) {
+      return (planState.entries || []).filter(e => {
+        if (e.date !== dateStr || e.done || e.left) return false;
+        return startMins < e.endMins && e.startMins < endMins;
+      });
+    }
+
+    function findTableBlockers(tablesList, blockingEntries) {
+      const blockers = [];
+      tablesList.forEach(t => {
+        blockingEntries.forEach(b => {
+          if ((b.tables || []).includes(t)) {
+            blockers.push(`Tisch ${t} belegt ${b.time}–${minutesToTime(b.endMins)} (${b.pax} Pers.)`);
+          }
+        });
+      });
+      return blockers;
+    }
+
+    window.renderCandidates = function() {
+      const pax = parseInt(document.getElementById('planPax').value, 10) || 6;
+      const timeVal = document.getElementById('planTime').value || '17:00';
+      const dateVal = dateInput.value || todayStr;
+      const showBlocked = document.getElementById('showBlockedToggle').checked;
+
+      const startMins = timeToMinutes(timeVal);
+      const endMins = startMins + getDurationMinutes(pax);
+      const blocking = getBlockingEntries(dateVal, startMins, endMins);
+
+      const candidates = [];
+
+      getAllCombos().forEach(combo => {
+        const seats = Number(combo.seats) || 0;
+        if (seats < pax) return;
+        const tables = [String(combo.mainTable).trim(), ...(combo.addTables || []).map(x => String(x).trim())].filter(Boolean);
+        const blockers = findTableBlockers(tables, blocking);
+        const resolvedRoom = combo.room || inferRoomFromTables(tables);
+        candidates.push({
+          type: 'Kombi',
+          label: tables.join(' + '),
+          tablesRaw: tables.join('+'),
+          tables,
+          room: resolvedRoom,
+          roomName: roomNames[resolvedRoom] || 'Bereich',
+          seats,
+          diff: seats - pax,
+          note: combo.note || '',
+          blockers
+        });
+      });
+
+      getActiveTablesByRoom().forEach(t => {
+        if (t.seats < pax) return;
+        const blockers = findTableBlockers([t.id], blocking);
+        candidates.push({
+          type: 'Tisch',
+          label: `Tisch ${t.id}`,
+          tablesRaw: t.id,
+          tables: [t.id],
+          room: t.room,
+          roomName: t.roomName,
+          seats: t.seats,
+          diff: t.seats - pax,
+          note: '',
+          blockers
+        });
+      });
+
+      candidates.sort((a, b) => {
+        const aFree = a.blockers.length === 0 ? 0 : 1;
+        const bFree = b.blockers.length === 0 ? 0 : 1;
+        if (aFree !== bFree) return aFree - bFree;
+        if (a.diff !== b.diff) return a.diff - b.diff;
+        return a.type === 'Kombi' ? -1 : 1;
+      });
+
+      const visible = showBlocked ? candidates : candidates.filter(c => c.blockers.length === 0);
+      const listEl = document.getElementById('candidateList');
+
+      if (visible.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">Keine freien Tische/Kombis für ${pax} Pers. um ${timeVal} Uhr gefunden.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = visible.map((c, idx) => {
+        const isFree = c.blockers.length === 0;
+        const fitLabel = c.diff === 0 ? '✨ Exakt' : `+${c.diff} Plätze`;
+        return `
+          <div class="candidate-card ${isFree ? '' : 'blocked'}">
+            <div class="candidate-info">
+              <div class="candidate-title">${c.type === 'Kombi' ? '🧩 Kombi ' : '🪑 '}${c.label}</div>
+              <div class="candidate-meta">${c.roomName} • ${c.seats} Plätze • ${fitLabel}${c.note ? ' • ' + c.note : ''}</div>
+              ${isFree
+                ? `<div class="candidate-ok">✓ Frei im Zeitfenster ${timeVal}–${minutesToTime(endMins)}</div>`
+                : `<div class="candidate-warn">✕ ${c.blockers.join(' | ')}</div>`
+              }
+            </div>
+            <button type="button" class="btn-pick" ${isFree ? '' : 'disabled'} onclick="selectCandidate(${idx})">
+              Wählen
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      window.__currentCandidates = visible;
+    };
+
+    window.selectCandidate = function(idx) {
+      const cand = (window.__currentCandidates || [])[idx];
+      if (!cand || cand.blockers.length > 0) return;
+
+      const date = dateInput.value || todayStr;
+      const time = document.getElementById('planTime').value || '17:00';
+      const pax = parseInt(document.getElementById('planPax').value, 10) || 6;
+      const note = document.getElementById('planNote').value.trim();
+
+      const durationMins = getDurationMinutes(pax);
+      const startMins = timeToMinutes(time);
+      const endMins = startMins + durationMins;
+
+      planState.entries.push({
+        id: 'plan_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        date,
+        time,
+        startMins,
+        endMins,
+        durationMins,
+        pax,
+        room: cand.room || inferRoomFromTables(cand.tables),
+        tablesRaw: cand.tablesRaw,
+        tables: cand.tables,
+        note,
+        done: false,
+        left: false,
+        leftStatus: ''
+      });
+
+      document.getElementById('planNote').value = '';
+      persistPlan();
+      renderPlan();
+      renderCandidates();
+    };
+
+    window.combineEntryTablesAndOpen = async function(entryId) {
+      const item = (planState.entries || []).find(e => e.id === entryId);
+      if (!item) return;
+
+      const tablesArr = Array.isArray(item.tables) && item.tables.length > 0
+        ? item.tables.map(t => String(t).trim()).filter(Boolean)
+        : parseTableTokens(item.tablesRaw);
+
+      if (tablesArr.length < 2) {
+        alert("Für diesen Eintrag sind weniger als 2 Tische hinterlegt.");
+        return;
+      }
+
+      const mainTable = tablesArr[0];
+      const subTables = tablesArr.slice(1);
+      const targetRoom = item.room || inferRoomFromTables(tablesArr) || 'hr-vorne';
+
+      try {
+        const snap = await get(layoutRef);
+        const currentLayout = snap.val() || {};
+
+        const mergedMap = currentLayout.zusammengeführteTische || {};
+        const existingSubs = (mergedMap[mainTable] || []).map(String);
+        subTables.forEach(subId => {
+          if (!existingSubs.includes(subId)) existingSubs.push(subId);
+          delete mergedMap[subId];
+        });
+        mergedMap[mainTable] = existingSubs;
+
+        const deletedBase = new Set((currentLayout.deletedBaseTische || []).map(String));
+        const customTische = currentLayout.customTische || {};
+
+        subTables.forEach(subId => {
+          const isBaseAnywhere = Object.values(defaultTablesConfig).some(list => list.includes(subId));
+          if (isBaseAnywhere) {
+            deletedBase.add(subId);
+          }
+          Object.keys(customTische).forEach(rKey => {
+            customTische[rKey] = (customTische[rKey] || []).filter(id => String(id).trim() !== subId);
+          });
+        });
+
+        const customMergedSeats = currentLayout.customMergedSeats || {};
+        if (Number(item.pax) > 0) {
+          customMergedSeats[mainTable] = Number(item.pax);
+        }
+
+        await update(ref(db), {
+          'restaurant/layoutData/zusammengeführteTische': mergedMap,
+          'restaurant/layoutData/deletedBaseTische': Array.from(deletedBase),
+          'restaurant/layoutData/customTische': customTische,
+          'restaurant/layoutData/customMergedSeats': customMergedSeats
+        });
+
+        const queryParams = new URLSearchParams();
+        if (targetRoom) queryParams.set('room', targetRoom);
+        if (mainTable) queryParams.set('table', mainTable);
+        window.location.href = `index.html?${queryParams.toString()}`;
+      } catch (err) {
+        console.error('Fehler beim Verbinden der Tische:', err);
+        alert('Tische konnten nicht verbunden werden.');
+      }
+    };
+
+    window.toggleGonePicker = function(id) {
+      if (openGonePickerIds.has(id)) {
+        openGonePickerIds.delete(id);
+      } else {
+        openGonePickerIds.add(id);
+      }
+      renderPlan();
+    };
+
+    window.markEntryGone = async function(id, nextTableStatus) {
+      const item = planState.entries.find(e => e.id === id);
+      if (!item) return;
+
+      const cleanStatus = nextTableStatus === 'dreckig' ? 'dreckig' : 'frei';
+      item.left = true;
+      item.done = false;
+      item.leftStatus = cleanStatus;
+      openGonePickerIds.delete(id);
+
+      await persistPlan();
+
+      const tablesToUpdate = Array.isArray(item.tables) && item.tables.length > 0
+        ? item.tables
+        : parseTableTokens(item.tablesRaw);
+
+      if (tablesToUpdate.length > 0) {
+        const statusUpdates = {};
+        tablesToUpdate.forEach(tId => {
+          statusUpdates[`restaurant/layoutData/tischStatus/${tId}`] = cleanStatus;
+        });
+        try {
+          await update(ref(db), statusUpdates);
+        } catch (err) {
+          console.error('Fehler beim Aktualisieren des Tischstatus:', err);
+        }
+      }
+
+      renderPlan();
+      renderCandidates();
+    };
+
+    async function persistPlan() {
+      try {
+        await set(planRef, planState);
+      } catch (err) {
+        console.error('Fehler beim Speichern des Tagesplans:', err);
+      }
+    }
+
+    window.saveMinPaxSetting = function() {
+      const val = parseInt(document.getElementById('minPaxFilter').value, 10);
+      planState.minPax = val && val >= 1 ? val : 6;
+      persistPlan();
+      renderPlan();
+    };
+
+    window.toggleEntryDone = async function(id) {
+      const item = planState.entries.find(e => e.id === id);
+      if (!item) return;
+
+      if (item.left) {
+        item.left = false;
+        item.leftStatus = '';
+        item.done = false;
+      } else {
+        item.done = !item.done;
+      }
+      openGonePickerIds.delete(id);
+      await persistPlan();
+
+      const tablesToUpdate = Array.isArray(item.tables) && item.tables.length > 0
+        ? item.tables
+        : parseTableTokens(item.tablesRaw);
+
+      if (tablesToUpdate.length > 0) {
+        const statusUpdates = {};
+        const targetStatus = item.done ? 'belegt' : 'frei';
+        tablesToUpdate.forEach(tId => {
+          statusUpdates[`restaurant/layoutData/tischStatus/${tId}`] = targetStatus;
+        });
+        try {
+          await update(ref(db), statusUpdates);
+        } catch (err) {
+          console.error('Fehler beim Aktualisieren des Tischstatus:', err);
+        }
+      }
+
+      renderPlan();
+      renderCandidates();
+    };
+
+    window.deletePlanEntry = function(id) {
+      openGonePickerIds.delete(id);
+      planState.entries = planState.entries.filter(e => e.id !== id);
+      persistPlan();
+      renderPlan();
+      renderCandidates();
+    };
+
+    window.clearDoneEntries = function() {
+      planState.entries = planState.entries.filter(e => !e.done);
+      persistPlan();
+      renderPlan();
+      renderCandidates();
+    };
+
+    function detectConflicts(entriesForDay) {
+      const conflictMap = new Map();
+      for (let i = 0; i < entriesForDay.length; i++) {
+        const a = entriesForDay[i];
+        if (a.done || a.left) continue;
+        for (let j = i + 1; j < entriesForDay.length; j++) {
+          const b = entriesForDay[j];
+          if (b.done || b.left) continue;
+
+          const overlap = a.startMins < b.endMins && b.startMins < a.endMins;
+          if (!overlap) continue;
+
+          const shared = (a.tables || []).filter(t => (b.tables || []).includes(t));
+          if (shared.length > 0) {
+            const msgA = `Konflikt mit ${b.pax} Pers. (${b.time}–${minutesToTime(b.endMins)}) an Tisch ${shared.join(', ')}`;
+            const msgB = `Konflikt mit ${a.pax} Pers. (${a.time}–${minutesToTime(a.endMins)}) an Tisch ${shared.join(', ')}`;
+            if (!conflictMap.has(a.id)) conflictMap.set(a.id, []);
+            if (!conflictMap.has(b.id)) conflictMap.set(b.id, []);
+            conflictMap.get(a.id).push(msgA);
+            conflictMap.get(b.id).push(msgB);
+          }
+        }
+      }
+      return conflictMap;
+    }
+
+    function renderPlan() {
+      document.getElementById('minPaxFilter').value = planState.minPax || 6;
+      const selectedDate = dateInput.value || todayStr;
+      const minPax = planState.minPax || 6;
+
+      const filtered = (planState.entries || [])
+        .filter(e => e.date === selectedDate && Number(e.pax) >= minPax)
+        .sort((a, b) => a.startMins - b.startMins);
+
+      const conflicts = detectConflicts(filtered);
+      const container = document.getElementById('planContainer');
+      const summary = document.getElementById('planSummaryText');
+
+      const totalPax = filtered.filter(e => !e.done && !e.left).reduce((sum, e) => sum + Number(e.pax), 0);
+      summary.textContent = `• ${filtered.length} Gruppen • ${totalPax} aktive Gäste`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="empty-state">Noch keine Gruppen ab ${minPax} Personen für ${selectedDate}.</div>`;
+        return;
+      }
+
+      const grouped = new Map();
+      filtered.forEach(entry => {
+        if (!grouped.has(entry.time)) grouped.set(entry.time, []);
+        grouped.get(entry.time).push(entry);
+      });
+
+      let html = '';
+      grouped.forEach((items, slotTime) => {
+        html += `
+          <div class="slot-block">
+            <div class="slot-header">
+              <span>🕒 ${slotTime} Uhr</span>
+              <span class="slot-count">${items.length} ${items.length === 1 ? 'Gruppe' : 'Gruppen'}</span>
+            </div>
+            <div class="entry-list">
+        `;
+
+        items.forEach(entry => {
+          const endStr = minutesToTime(entry.endMins);
+          const durLabel = entry.pax >= 10 ? '3,0 Std.' : '2,5 Std.';
+          const itemConflicts = conflicts.get(entry.id) || [];
+          const hasConflict = itemConflicts.length > 0 && !entry.done && !entry.left;
+          const isGone = Boolean(entry.left);
+          const currentLeftStatus = entry.leftStatus === 'dreckig' ? 'dreckig' : 'frei';
+
+          const tablesArr = Array.isArray(entry.tables) && entry.tables.length > 0
+            ? entry.tables
+            : parseTableTokens(entry.tablesRaw);
+          const firstTable = tablesArr[0] || '';
+          const resolvedRoom = entry.room || inferRoomFromTables(tablesArr);
+
+          const queryParams = new URLSearchParams();
+          if (resolvedRoom) queryParams.set('room', resolvedRoom);
+          if (firstTable) queryParams.set('table', firstTable);
+          const mapLink = queryParams.toString() ? `index.html?${queryParams.toString()}` : 'index.html';
+
+          const combineBtnHtml = tablesArr.length > 1
+            ? `<button type="button" class="btn-mini combine" onclick="combineEntryTablesAndOpen('${entry.id}')">🔗 Tische kombinieren</button>`
+            : '';
+
+          const statusBadgesHtml = tablesArr.map(tId => {
+            const st = getTableStatusInfo(tId);
+            return `<span class="st-pill ${st.cssClass}">Tisch ${tId}: ${st.label}</span>`;
+          }).join('');
+
+          const goneBadgeHtml = isGone
+            ? `<span class="badge-gone">Weg (${currentLeftStatus === 'dreckig' ? 'Dreckig' : 'Frei'})</span>`
+            : '';
+
+          let goneActionHtml = '';
+          if (isGone) {
+            if (currentLeftStatus === 'dreckig') {
+              goneActionHtml = `<button type="button" class="btn-mini status-frei" onclick="markEntryGone('${entry.id}', 'frei')">🟢 Frei</button>`;
+            }
+          } else {
+            if (openGonePickerIds.has(entry.id)) {
+              goneActionHtml = `
+                <span class="gone-choice-group">
+                  <button type="button" class="btn-mini status-frei" onclick="markEntryGone('${entry.id}', 'frei')">🟢 Frei</button>
+                  <button type="button" class="btn-mini status-dreckig" onclick="markEntryGone('${entry.id}', 'dreckig')">🟡 Dreckig</button>
+                  <button type="button" class="btn-mini" onclick="toggleGonePicker('${entry.id}')">✕</button>
+                </span>
+              `;
+            } else {
+              goneActionHtml = `<button type="button" class="btn-mini gone-btn" onclick="toggleGonePicker('${entry.id}')">🚶 Weg</button>`;
+            }
+          }
+
+          const stateBtnLabel = isGone ? '↩️ Offen' : (entry.done ? '↩️ Offen' : '✅ Da');
+
+          html += `
+            <div class="entry-card ${hasConflict ? 'conflict' : ''} ${entry.done ? 'done' : ''} ${isGone ? 'left-gone' : ''}">
+              <div class="entry-main">
+                <div class="entry-top">
+                  <span class="badge-pax ${entry.pax >= 10 ? 'big-group' : ''}">${entry.pax} Pers.</span>
+                  <span class="entry-tables">→ ${entry.tablesRaw}</span>
+                  <span class="entry-time">(${entry.time} – ${endStr} • ${durLabel})</span>
+                  ${goneBadgeHtml}
+                </div>
+                <div class="entry-status-row">${statusBadgesHtml}</div>
+                ${entry.note ? `<div class="entry-note">📝 ${entry.note}</div>` : ''}
+                ${hasConflict ? `<div class="entry-conflict">⚠️ ${itemConflicts.join(' | ')}</div>` : ''}
+              </div>
+              <div class="entry-actions">
+                ${combineBtnHtml}
+                <a href="${mapLink}" class="btn-mini">🗺️ Tisch</a>
+                <button type="button" class="btn-mini ok" onclick="toggleEntryDone('${entry.id}')">${stateBtnLabel}</button>
+                ${goneActionHtml}
+                <button type="button" class="btn-mini del" onclick="deletePlanEntry('${entry.id}')">🗑️</button>
+              </div>
+            </div>
+          `;
+        });
+
+        html += `</div></div>`;
+      });
+
+      container.innerHTML = html;
+    }
+
+    dateInput.addEventListener('change', () => {
+      renderPlan();
+      renderCandidates();
+    });
+
+    onValue(planRef, (snap) => {
+      const val = snap.val();
+      if (val) {
+        planState.minPax = val.minPax || 6;
+        planState.entries = Array.isArray(val.entries) ? val.entries : [];
+      }
+      renderPlan();
+      renderCandidates();
+    });
+
+    onValue(layoutRef, (snap) => {
+      const val = snap.val();
+      if (val) {
+        layoutData = {
+          customTische: val.customTische || {},
+          deletedBaseTische: val.deletedBaseTische || [],
+          tischPlaetze: val.tischPlaetze || {},
+          tischStatus: val.tischStatus || {},
+          zusammengeführteTische: val.zusammengeführteTische || {},
+          savedCombos: val.savedCombos || [],
+          deletedDefaultCombos: val.deletedDefaultCombos || []
+        };
+      }
+      renderCandidates();
+      renderPlan();
+    });
+
+    updateDurationPreview();
+    renderCandidates();
+  </script>
+</body>
+</html>
