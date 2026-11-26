@@ -1,0 +1,2156 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Tisch-Übersicht Empfang (Live)</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --card-bg: #1e293b;
+      --grün: #22c55e;
+      --rot: #ef4444;
+      --gelb: #f59e0b;
+      --blau: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-dark);
+      color: #fff;
+      margin: 0;
+      padding: 12px;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow: hidden;
+    }
+
+    .header { margin-bottom: 10px; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+    .title { font-size: 18px; font-weight: bold; }
+    .stats { font-size: 13px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+    .dot-frei { background-color: var(--grün); }
+    .dot-belegt { background-color: var(--rot); }
+    .dot-dreckig { background-color: var(--gelb); }
+
+    .right-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+    .nav-link-btn {
+      padding: 7px 11px;
+      border-radius: 8px;
+      background: #334155;
+      color: #fff;
+      font-weight: 600;
+      font-size: 12px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .search-bar {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      background: #1e293b;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
+    .search-bar input {
+      width: 65px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 13px;
+      font-weight: bold;
+      text-align: center;
+    }
+    .search-bar button {
+      padding: 6px 10px;
+      border: none;
+      border-radius: 6px;
+      background: var(--blau);
+      color: #fff;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .actions { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+    .btn {
+      flex: 1;
+      min-width: 75px;
+      padding: 8px 4px;
+      border: none;
+      border-radius: 8px;
+      background: #334155;
+      color: #fff;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-active { background: var(--blau); }
+    .btn-gold { background: #92400e; color: #fef3c7; border: 1px solid #d97706; }
+    .btn-origin { background: #0f766e; color: #ccfbf1; border: 1px solid #14b8a6; }
+
+    .btn-reset-danger {
+      background: #7f1d1d !important;
+      color: #fca5a5 !important;
+      border: 1px solid #991b1b !important;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .tab {
+      padding: 8px 12px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 20px;
+      white-space: nowrap;
+      font-size: 12px;
+      font-weight: 600;
+      color: #94a3b8;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--blau);
+      color: #fff;
+      border-color: var(--blau);
+    }
+
+    .viewport {
+      position: relative;
+      width: 100%;
+      height: 68vh;
+      overflow: auto;
+      border: 2px dashed #334155;
+      border-radius: 12px;
+      background-color: #0b1120;
+      cursor: grab;
+      touch-action: pan-x pan-y;
+    }
+    .viewport:active { cursor: grabbing; }
+    .viewport.locked { overflow: hidden !important; }
+
+    .canvas {
+      position: absolute;
+      width: 1000px;
+      height: 1500px;
+      background-color: var(--card-bg);
+      transform-origin: 0 0;
+      display: none;
+      background-size: 1000px 1500px;
+      background-repeat: no-repeat;
+      background-position: 0 0;
+      left: 0;
+      top: 0;
+    }
+    .canvas.active { display: block; }
+
+    /* Originale SVG-Grundrisse */
+    #hr-vorne { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1500"><rect x="20" y="20" width="960" height="1460" fill="none" stroke="%23475569" stroke-width="12"/><path d="M 20,200 L 250,200 L 250,20 M 250,150 L 380,20" stroke="%23475569" stroke-width="6" fill="none"/><text x="140" y="110" fill="%2364748b" font-family="sans-serif" font-size="28" font-weight="bold" text-anchor="middle">Eingang</text><path d="M 80,250 L 320,250 L 320,680 L 180,680 L 180,780 L 80,780 Z" stroke="%23475569" stroke-width="6" fill="none"/><rect x="140" y="300" width="100" height="320" stroke="%23475569" stroke-width="5" fill="none"/><text x="190" y="460" fill="%2364748b" font-family="sans-serif" font-size="36" font-weight="bold" text-anchor="middle" transform="rotate(-90 190 460)">Theke</text><g fill="%23475569"><circle cx="360" cy="280" r="14"/><circle cx="360" cy="340" r="14"/><circle cx="360" cy="420" r="14"/><circle cx="360" cy="470" r="14"/><circle cx="360" cy="520" r="14"/><circle cx="360" cy="570" r="14"/><circle cx="360" cy="620" r="14"/></g><rect x="420" y="230" width="160" height="50" rx="8" stroke="%233b82f6" stroke-width="4" fill="none"/><text x="500" y="263" fill="%233b82f6" font-family="sans-serif" font-size="22" font-weight="bold" text-anchor="middle">Empfang</text><text x="520" y="360" fill="%23334155" font-family="sans-serif" font-size="42" font-weight="bold" text-anchor="middle">Hauptraum Vorne</text><path d="M 680,380 L 980,380 L 980,720 L 780,720 L 680,620 Z" stroke="%23475569" stroke-width="6" fill="none"/><g stroke="%23475569" stroke-width="3" fill="none"><rect x="800" y="420" width="120" height="80"/><line x1="800" y1="440" x2="920" y2="440"/><line x1="800" y1="460" x2="920" y2="460"/><line x1="800" y1="480" x2="920" y2="480"/><rect x="800" y="580" width="120" height="110"/><line x1="800" y1="600" x2="920" y2="600"/><line x1="800" y1="620" x2="920" y2="620"/><line x1="800" y1="640" x2="920" y2="640"/><line x1="800" y1="660" x2="920" y2="660"/></g><path d="M 720,720 L 980,720 L 980,1100 L 720,1100 Z" stroke="%23475569" stroke-width="6" fill="none"/><g stroke="%23475569" stroke-width="4" fill="none"><rect x="350" y="1180" width="340" height="80"/><line x1="384" y1="1180" x2="384" y2="1260"/><line x1="418" y1="1180" x2="418" y2="1260"/><line x1="452" y1="1180" x2="452" y2="1260"/><line x1="486" y1="1180" x2="486" y2="1260"/><line x1="520" y1="1180" x2="520" y2="1260"/><line x1="554" y1="1180" x2="554" y2="1260"/><line x1="588" y1="1180" x2="588" y2="1260"/><line x1="622" y1="1180" x2="622" y2="1260"/><line x1="656" y1="1180" x2="656" y2="1260"/></g><path d="M 20,1150 L 280,1150 L 280,1480" stroke="%23475569" stroke-width="6" fill="none"/><path d="M 400,1480 L 400,1350 L 520,1350 L 520,1400 L 760,1350 L 790,1260 L 980,1260" stroke="%23475569" stroke-width="6" fill="none"/></svg>'); }
+    #hr-oben { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1500"><rect x="20" y="20" width="960" height="1460" fill="none" stroke="%23475569" stroke-width="12"/><path d="M 150,150 L 320,150 L 400,220 L 600,220 L 680,150 L 800,150 L 800,500 L 640,500 L 640,220" stroke="%23475569" stroke-width="6" fill="none"/><g stroke="%23475569" stroke-width="3" fill="none"><rect x="800" y="150" width="140" height="200"/><line x1="800" y1="180" x2="940" y2="180"/><line x1="800" y1="210" x2="940" y2="210"/><line x1="800" y1="240" x2="940" y2="240"/><line x1="800" y1="270" x2="940" y2="270"/><line x1="800" y1="300" x2="940" y2="300"/><circle cx="720" cy="280" r="45"/><circle cx="720" cy="400" r="45"/></g><line x1="20" y1="520" x2="220" y2="520" stroke="%23475569" stroke-width="6"/><line x1="220" y1="520" x2="220" y2="1050" stroke="%23475569" stroke-width="6"/><g stroke="%23475569" stroke-width="4" fill="none"><rect x="280" y="1050" width="340" height="80"/><line x1="314" y1="1050" x2="314" y2="1130"/><line x1="348" y1="1050" x2="348" y2="1130"/><line x1="382" y1="1050" x2="382" y2="1130"/><line x1="416" y1="1050" x2="416" y2="1130"/><line x1="450" y1="1050" x2="450" y2="1130"/><line x1="484" y1="1050" x2="484" y2="1130"/><line x1="518" y1="1050" x2="518" y2="1130"/><line x1="552" y1="1050" x2="552" y2="1130"/><line x1="586" y1="1050" x2="586" y2="1130"/></g><line x1="680" y1="500" x2="680" y2="1350" stroke="%23475569" stroke-width="6"/><text x="450" y="320" fill="%23334155" font-family="sans-serif" font-size="42" font-weight="bold" text-anchor="middle">Hauptraum Oben</text><text x="120" y="800" fill="%23475569" font-family="sans-serif" font-size="32" font-weight="bold" text-anchor="middle" transform="rotate(-90 120 800)">Rang</text></svg>'); }
+    #saal1-2 { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1500"><rect x="20" y="20" width="1160" height="760" fill="none" stroke="%23475569" stroke-width="12"/><path d="M 300,20 L 300,220 L 500,220 L 500,20" stroke="%23475569" stroke-width="6" fill="none"/><text x="400" y="120" fill="%2364748b" font-family="sans-serif" font-size="24" font-weight="bold" text-anchor="middle">Pausenraum</text><line x1="510" y1="20" x2="510" y2="620" stroke="%23475569" stroke-width="6"/><rect x="30" y="240" width="180" height="340" stroke="%23475569" stroke-width="4" fill="none" stroke-dasharray="8 8"/><line x1="200" y1="240" x2="510" y2="240" stroke="%23475569" stroke-width="6"/><text x="360" y="380" fill="%23334155" font-family="sans-serif" font-size="36" font-weight="bold" text-anchor="middle">SAAL 2</text><line x1="880" y1="20" x2="880" y2="620" stroke="%23475569" stroke-width="6"/><text x="690" y="380" fill="%23334155" font-family="sans-serif" font-size="36" font-weight="bold" text-anchor="middle">SAAL 1</text><line x1="20" y1="620" x2="880" y2="620" stroke="%23475569" stroke-width="8"/><path d="M 550,620 L 550,700 L 640,700 L 640,620 M 640,700 L 700,700 L 700,620" stroke="%23475569" stroke-width="5" fill="none"/><text x="595" y="660" fill="%2364748b" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">Stuhllager</text><text x="670" y="660" fill="%2364748b" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">Abst.</text><text x="750" y="660" fill="%2364748b" font-family="sans-serif" font-size="20" font-weight="bold" text-anchor="middle">Lounge</text><path d="M 880,300 L 970,300 L 970,620 M 880,500 L 970,500" stroke="%23475569" stroke-width="5" fill="none"/><text x="925" y="400" fill="%2364748b" font-family="sans-serif" font-size="16" font-weight="bold" text-anchor="middle">Gard. 2</text><text x="925" y="560" fill="%2364748b" font-family="sans-serif" font-size="16" font-weight="bold" text-anchor="middle">WC 1</text><text x="300" y="720" fill="%2364748b" font-family="sans-serif" font-size="22" font-weight="bold" text-anchor="middle">Technik 2</text></svg>'); }
+    #saal3-oben { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1500"><rect x="20" y="20" width="960" height="1460" fill="none" stroke="%23475569" stroke-width="12"/><g transform="translate(500, 140)"><circle cx="0" cy="0" r="70" fill="none" stroke="%2364748b" stroke-width="5"/><circle cx="0" cy="0" r="15" fill="none" stroke="%2364748b" stroke-width="4"/><line x1="0" y1="-15" x2="0" y2="-70" stroke="%2364748b" stroke-width="3"/><line x1="11" y1="-11" x2="49" y2="-49" stroke="%2364748b" stroke-width="3"/><line x1="15" y1="0" x2="70" y2="0" stroke="%2364748b" stroke-width="3"/><line x1="11" y1="11" x2="49" y2="49" stroke="%2364748b" stroke-width="3"/><line x1="-11" y1="-11" x2="-49" y2="-49" stroke="%2364748b" stroke-width="3"/><line x1="-15" y1="0" x2="-70" y2="0" stroke="%2364748b" stroke-width="3"/><line x1="-11" y1="11" x2="-49" y2="49" stroke="%2364748b" stroke-width="3"/></g><path d="M 50,750 L 420,260 L 580,260 L 950,750" stroke="%23475569" stroke-width="6" fill="none"/><line x1="450" y1="520" x2="450" y2="850" stroke="%23475569" stroke-width="5"/><g stroke="%23475569" stroke-width="4" fill="none"><rect x="300" y="850" width="160" height="80"/><line x1="300" y1="870" x2="460" y2="870"/><line x1="300" y1="890" x2="460" y2="890"/><line x1="300" y1="910" x2="460" y2="910"/><rect x="540" y="850" width="160" height="80"/><line x1="540" y1="870" x2="700" y2="870"/><line x1="540" y1="890" x2="700" y2="890"/><line x1="540" y1="910" x2="700" y2="910"/></g><path d="M 50,930 L 250,930 L 250,1480 M 670,930 L 950,930 M 670,1180 L 950,1180 L 950,1480" stroke="%23475569" stroke-width="6" fill="none"/><text x="500" y="420" fill="%23334155" font-family="sans-serif" font-size="44" font-weight="bold" text-anchor="middle">SAAL 3 OBEN</text></svg>'); }
+    #saal3-unten, #saal3-buehne { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1500"><rect x="20" y="20" width="960" height="1460" fill="none" stroke="%23475569" stroke-width="12"/><path d="M 20,180 L 880,180 L 880,20 M 550,20 L 550,180 M 660,180 L 660,1480" stroke="%23475569" stroke-width="6" fill="none"/><text x="300" y="100" fill="%23334155" font-family="sans-serif" font-size="36" font-weight="bold" text-anchor="middle">SAAL 3 BÜHNE</text><path d="M 20,400 L 240,400 L 240,180" stroke="%23475569" stroke-width="6" fill="none"/><line x1="20" y1="310" x2="240" y2="310" stroke="%23475569" stroke-width="4"/><g stroke="%23475569" stroke-width="4" fill="none"><rect x="310" y="520" width="130" height="70"/><line x1="310" y1="540" x2="440" y2="540"/><line x1="310" y1="560" x2="440" y2="560"/><rect x="510" y="520" width="130" height="70"/><line x1="510" y1="540" x2="640" y2="540"/><line x1="510" y1="560" x2="640" y2="560"/></g><line x1="450" y1="590" x2="450" y2="920" stroke="%23475569" stroke-width="5"/><path d="M 50,720 L 320,1080 L 490,1080 L 760,720" stroke="%23475569" stroke-width="6" fill="none"/><g transform="translate(450, 1280)"><path d="M -60,0 A 60,60 0 1,1 60,0 L 20,0 L 20,-30 L -20,-30 L -20,0 Z" stroke="%2364748b" stroke-width="4" fill="none"/><circle cx="-25" cy="-45" r="10" stroke="%2364748b" stroke-width="3" fill="none"/><circle cx="25" cy="-45" r="10" stroke="%2364748b" stroke-width="3" fill="none"/></g><text x="420" y="850" fill="%23334155" font-family="sans-serif" font-size="44" font-weight="bold" text-anchor="middle">SAAL 3 UNTEN</text></svg>'); }
+
+    body.edit-mode .viewport { border-color: var(--blau); }
+
+    body.edit-mode .canvas {
+      background-color: var(--card-bg);
+      background-image: var(--active-bg, none), radial-gradient(#334155 1.5px, transparent 1.5px);
+      background-size: 1000px 1500px, 20px 20px;
+      background-repeat: no-repeat, repeat;
+      background-position: 0 0, 0 0;
+    }
+
+    .draggable-wrapper { position: absolute; touch-action: none; }
+    .tisch-box { display: flex; flex-direction: column; align-items: center; }
+    .tisch {
+      width: 90px; height: 90px; background-color: var(--grün); border-radius: 6px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; font-size: 15px;
+      color: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.4); cursor: pointer; text-align: center; padding: 2px;
+      position: relative;
+    }
+    .tisch-seats-badge {
+      font-size: 10px;
+      font-weight: 600;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-top: 3px;
+    }
+    .tisch.belegt { background-color: var(--rot); }
+    .tisch.dreckig { background-color: var(--gelb); color: #0f172a; }
+    .tisch.merge-selecting { border: 3px dashed var(--blau) !important; animation: pulse 1s infinite; }
+    .tisch.highlight-found {
+      box-shadow: 0 0 0 6px #3b82f6, 0 0 25px #60a5fa !important;
+      animation: highlightPulse 0.8s infinite alternate;
+      z-index: 50;
+    }
+
+    @keyframes highlightPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.12); }
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+      100% { transform: scale(1); }
+    }
+
+    .area-box {
+      width: 100%; height: 100%; border: 2px dashed #94a3b8; background: rgba(51, 65, 85, 0.25);
+      border-radius: 8px; position: relative; pointer-events: none;
+    }
+    .area-title {
+      position: absolute; top: -10px; left: 10px; background: #334155; padding: 2px 6px;
+      border-radius: 4px; font-size: 10px; font-weight: bold; color: #94a3b8; text-transform: uppercase;
+    }
+
+    .custom-text-box { font-size: 12px; font-weight: bold; color: #cbd5e1; padding: 2px 6px; border: 1px dashed transparent; white-space: nowrap; }
+    body.edit-mode .custom-text-box { border-color: var(--blau); background: rgba(15, 23, 42, 0.6); border-radius: 4px; }
+
+    .svg-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+    .drawn-line { stroke: #94a3b8; stroke-width: 3; stroke-linecap: round; }
+    body.edit-mode .drawn-line { stroke: var(--blau); }
+    .line-click-target { stroke: transparent; stroke-width: 20px; cursor: pointer; pointer-events: stroke; }
+
+    .resize-handle {
+      display: none; position: absolute; width: 16px; height: 16px; right: -8px; bottom: -8px;
+      background: var(--blau); border-radius: 50%; cursor: nwse-resize; touch-action: none; z-index: 10;
+    }
+
+    .edit-sub-btn {
+      display: none;
+      font-size: 11px;
+      font-weight: 600;
+      background: #475569;
+      color: white;
+      padding: 4px 8px;
+      border-radius: 4px;
+      margin-top: 3px;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+    .edit-sub-btn-seats { background: #1d4ed8 !important; color: #dbeafe !important; }
+    .edit-sub-btn-revert { background: #0f766e !important; color: #ccfbf1 !important; }
+    .edit-sub-btn-danger { background: #7f1d1d !important; color: #fca5a5 !important; }
+
+    body.edit-mode .edit-sub-btn { display: block; }
+    body.edit-mode .resize-handle { display: block; }
+    body.edit-mode .tisch { border: 2px solid var(--blau); }
+    body.edit-mode .area-box { border-color: var(--blau); }
+
+    .modal-overlay {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.75); z-index: 1000; align-items: center; justify-content: center;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal { background: var(--card-bg); padding: 16px; border-radius: 12px; width: 370px; max-width: 94vw; max-height: 85vh; overflow-y: auto; border: 1px solid #334155; }
+    .modal h3 { margin: 0 0 10px 0; font-size: 15px; }
+    .modal h4 { margin: 14px 0 6px 0; font-size: 13px; color: #94a3b8; }
+    .modal input[type="text"], .modal input[type="number"], .modal select {
+      width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; margin-bottom: 6px;
+    }
+    .checkbox-row {
+      display: flex; align-items: center; gap: 8px; font-size: 12px; color: #e2e8f0;
+      background: #0f172a; padding: 8px 10px; border-radius: 6px; border: 1px solid #334155; margin-top: 4px; cursor: pointer;
+    }
+    .checkbox-row input { width: auto; margin: 0; cursor: pointer; }
+    .error-msg { color: var(--rot); font-size: 11px; margin-bottom: 10px; display: none; }
+    .modal-buttons { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .zoom-controls { display: flex; gap: 4px; align-items: center; flex: 1; }
+
+    .suggestion-list, .standard-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+    .suggestion-item, .standard-item {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .suggestion-item.dirty-warn {
+      border-color: #d97706;
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .suggestion-info, .standard-info { display: flex; flex-direction: column; gap: 3px; }
+    .suggestion-title, .standard-title { font-weight: bold; font-size: 13px; color: #fff; }
+    .suggestion-sub, .standard-sub { font-size: 11px; color: #94a3b8; }
+    .suggestion-badge { font-size: 11px; font-weight: bold; color: #22c55e; }
+    .dirty-warning-text { font-size: 11px; font-weight: 600; color: #fbbf24; }
+    .suggestion-actions { display: flex; flex-direction: column; gap: 4px; }
+    .btn-small { padding: 6px 8px; font-size: 11px; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; white-space: nowrap; }
+    .btn-show { background: #334155; color: #fff; }
+    .btn-occupy { background: var(--rot); color: #fff; }
+    .btn-combine { background: var(--blau); color: #fff; }
+    .btn-remove-std { background: #7f1d1d; color: #fca5a5; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="top-bar">
+      <div class="title">Tisch-Übersicht Empfang (Live)</div>
+      <div class="right-controls">
+        <a href="planung.html" class="nav-link-btn">⚡ Planung</a>
+        <a href="ablauf.html" class="nav-link-btn">⏳ Ablauf</a>
+        <a href="kombinationen.html" class="nav-link-btn">🧩 Kombinationen</a>
+        <div class="search-bar">
+          <span style="font-size: 12px; color: #94a3b8;">👥</span>
+          <input type="number" id="guestCountInput" min="1" max="100" value="10" placeholder="Pers.">
+          <button type="button" onclick="findTableForGuests()">🔍 Tisch suchen</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <span><span class="dot dot-frei"></span><span id="cnt-frei">0</span> frei</span>
+      <span><span class="dot dot-belegt"></span><span id="cnt-belegt">0</span> belegt</span>
+      <span><span class="dot dot-dreckig"></span><span id="cnt-dreckig">0</span> dreckig</span>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="edit-toggle" type="button" onclick="toggleEditMode()">🖐️ Bearbeiten</button>
+      <button class="btn admin-tool" id="undo-btn" style="display:none;" type="button" onclick="undoLastAction()">↩️ Letzte Aktion</button>
+      <button class="btn admin-tool" id="add-table-btn" style="display:none;" type="button" onclick="openLabelModal('table')">➕ Tisch</button>
+      <button class="btn admin-tool btn-gold" id="standard-mgr-btn" style="display:none;" type="button" onclick="openStandardModal()">⭐ Standard</button>
+      <button class="btn admin-tool" id="merge-tables-btn" style="display:none;" type="button" onclick="startClickMergeMode()">🔗 Zusammenlegen</button>
+      <button class="btn admin-tool" id="add-box-btn" style="display:none;" type="button" onclick="openLabelModal('box')">➕ Kasten</button>
+      <button class="btn admin-tool" id="add-text-btn" style="display:none;" type="button" onclick="openLabelModal('text')">🔤 Text</button>
+      <button class="btn admin-tool" id="add-line-btn" style="display:none;" type="button" onclick="toggleLineDrawMode()">✏️ Linie</button>
+      <button class="btn admin-tool" id="del-last-line-btn" style="display:none;" type="button" onclick="deleteLastLine()">↩️ Linie zurück</button>
+      <button class="btn admin-tool" id="clear-lines-btn" style="display:none;" type="button" onclick="clearAllLines()">🧹 Linien leeren</button>
+      <button class="btn admin-tool btn-reset-danger" id="restore-tables-btn" style="display:none;" type="button" onclick="openRestoreModal()">↺ Raum zurücksetzen</button>
+      <button class="btn admin-tool btn-reset-danger" id="reset-all-btn" style="display:none;" type="button" onclick="openResetModal()">⚠️ Alle frei</button>
+
+      <div class="zoom-controls">
+        <button class="btn" id="fit-btn" type="button" onclick="toggleFitToScreen()" title="Einrasten">📐 Einrasten</button>
+        <button class="btn" type="button" onclick="centerView()" title="Zentrieren">🎯 Zentrieren</button>
+        <button class="btn" type="button" onclick="changeZoom(-0.15)">🔍 -</button>
+        <button class="btn" type="button" onclick="resetZoom()">100%</button>
+        <button class="btn" type="button" onclick="changeZoom(0.15)">🔍 +</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-room="hr-vorne" onclick="switchRoom('hr-vorne', this)">Hauptraum Vorne</div>
+    <div class="tab" data-room="hr-oben" onclick="switchRoom('hr-oben', this)">Hauptraum Oben</div>
+    <div class="tab" data-room="saal1-2" onclick="switchRoom('saal1-2', this)">Saal 1, 2 & Büros</div>
+    <div class="tab" data-room="saal3-oben" onclick="switchRoom('saal3-oben', this)">Saal 3 Oben</div>
+    <div class="tab" data-room="saal3-unten" onclick="switchRoom('saal3-unten', this)">Saal 3 Unten</div>
+    <div class="tab" data-room="saal3-buehne" onclick="switchRoom('saal3-buehne', this)">Saal 3 Bühne</div>
+  </div>
+
+  <div class="viewport" id="viewport">
+    <div id="hr-vorne" class="canvas active"></div>
+    <div id="hr-oben" class="canvas"></div>
+    <div id="saal1-2" class="canvas"></div>
+    <div id="saal3-oben" class="canvas"></div>
+    <div id="saal3-unten" class="canvas"></div>
+    <div id="saal3-buehne" class="canvas"></div>
+  </div>
+
+  <div class="modal-overlay" id="genericModal">
+    <div class="modal">
+      <h3 id="modalTitle">Titel</h3>
+      <div id="modalContentContainer">
+        <input type="text" id="modalInput" placeholder="">
+      </div>
+      <div class="error-msg" id="modalError">Fehler</div>
+      <div class="modal-buttons" id="modalButtonsContainer">
+        <button class="btn" type="button" onclick="closeModal()">Abbrechen</button>
+        <button class="btn btn-active" type="button" id="modalConfirmBtn">Bestätigen</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVHEdktW_PEbZ3xTIRyGAKuZoAfqfe4Cs",
+      authDomain: "tische.firebaseapp.com",
+      databaseURL: "https://tische-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "tische",
+      storageBucket: "tische.firebasestorage.app",
+      messagingSenderId: "627528184818",
+      appId: "1:627528184818:web:c8053a3966bde0120bb16b",
+      measurementId: "G-PE0LSQGJB7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const defaultCombos = [
+      { id: 'def_65_66', mainTable: '65', addTables: ['66'], seats: 10, room: 'saal1-2', note: 'Standard 10er Saal 1' },
+      { id: 'def_1080_1081', mainTable: '1080', addTables: ['1081'], seats: 10, room: 'saal1-2', note: 'Standard 10er Saal 2' }
+    ];
+
+    // Hier kannst du feste Ursprungs-Sitzplätze pro Tisch-ID vordefinieren (Fallback ist 4)
+    const presetOriginSeats = {
+      '5': 2
+    };
+
+    let isEditMode = false;
+    let isLineDrawing = false;
+    let isFitted = false;
+    let lineStartPoint = null;
+    let activeRoom = 'hr-vorne';
+    let currentZoom = 0.8;
+    let highlightedTableId = null;
+    let initialUrlHandled = false;
+    let isDraggingTable = false;
+
+    let isMergingMode = false;
+    let mergeFirstTable = null;
+    let actionHistory = [];
+
+    let appData = {
+      gespalteneTische: {},
+      zusammengeführteTische: {},
+      customTische: {},
+      roomStandards: {},
+      deletedBaseTische: [],
+      tischPositionen: {},
+      tischStatus: {},
+      tischPlaetze: {},
+      ursprungsPlaetze: {},
+      customMergedSeats: {},
+      savedCombos: [],
+      deletedDefaultCombos: [],
+      customBoxes: {},
+      customTexts: {},
+      customLines: {}
+    };
+
+    const roomNames = {
+      'hr-vorne': 'Hauptraum Vorne',
+      'hr-oben': 'Hauptraum Oben',
+      'saal1-2': 'Saal 1, 2 & Büros',
+      'saal3-oben': 'Saal 3 Oben',
+      'saal3-unten': 'Saal 3 Unten',
+      'saal3-buehne': 'Saal 3 Bühne'
+    };
+
+    const defaultTablesConfig = {
+      'hr-vorne': ['1', '1001', '2', '3', '4', '5', '6', '7', '12', '1012', '2012', '13', '1013', '17', '1017', '18'],
+      'hr-oben': ['47', '48', '49', '50', '51', '46', '45', '44', '43', '42', '41', '40', '39', '30', '31', '32', '33', '34', '35', '38', '37', '36', '1037', '1038', '1048', '1049', '54', '53', '1052'],
+      'saal1-2': ['66', '67', '68', '65', '64', '63', '2062', '1062', '62', '4061', '2061', '61', '5061', '3061', '1061', '88', '89', '90', '82', '81', '80', '1082', '1081', '1080', '74', '73', '72', '70', '71', '91', '86', '87', '92', '83', '85', '84', '1083'],
+      'saal3-oben': ['252', '251', '250', '253', '256', '255', '254', '240', '241', '242', '243', '245', '244', '246'],
+      'saal3-unten': ['207', '1207', '206', '1206', '205', '1205', '204', '1204', '203', '1203', '202', '1202', '201'],
+      'saal3-buehne': ['5226', '3226', '1226', '4226', '2226', '226', '1227', '1228', '1229', '227', '228', '229', '222', '220', '221', '1220', '1221', '1222', '223', '224', '225', '1225']
+    };
+
+    const hrVorneDefaults = {
+      '1':    { x: 580, y: 45 }, '1001': { x: 680, y: 45 }, '2': { x: 780, y: 45 }, '3': { x: 880, y: 45 },
+      '4':    { x: 880, y: 230 }, '5': { x: 700, y: 245 }, '6': { x: 700, y: 420 }, '7': { x: 700, y: 580 },
+      '12':   { x: 680, y: 750 }, '1012': { x: 780, y: 750 }, '2012': { x: 880, y: 750 }, '13': { x: 730, y: 950 },
+      '1013': { x: 880, y: 950 }, '18': { x: 100, y: 1200 }, '1017': { x: 50,  y: 1350 }, '17': { x: 150, y: 1350 }
+    };
+    const hrObenDefaults = {
+      '47': { x: 30, y: 50 }, '48': { x: 180, y: 50 }, '49': { x: 330, y: 50 }, '50': { x: 480, y: 50 }, '51': { x: 630, y: 50 },
+      '46': { x: 30, y: 200 }, '45': { x: 30, y: 350 }, '44': { x: 30, y: 500 }, '43': { x: 30, y: 650 }, '42': { x: 80, y: 850 },
+      '41': { x: 80, y: 1000 }, '40': { x: 80, y: 1150 }, '39': { x: 80, y: 1300 }, '30': { x: 880, y: 500 }, '31': { x: 880, y: 650 },
+      '32': { x: 880, y: 800 }, '33': { x: 880, y: 950 }, '34': { x: 880, y: 1100 }, '35': { x: 880, y: 1250 }, '38': { x: 250, y: 1150 },
+      '37': { x: 400, y: 1150 }, '36': { x: 550, y: 1150 }, '1037': { x: 475, y: 1300 }, '1038': { x: 325, y: 1300 }, '1048': { x: 255, y: 200 },
+      '1049': { x: 405, y: 200 }, '1052': { x: 705, y: 200 }, '53': { x: 780, y: 50}, '54': { x: 900, y: 50 }
+    };
+    const saal12Defaults = {
+      '66': { x: 505, y: 30 }, '67': { x: 605, y: 30 }, '68': { x: 705, y: 30 }, '65': { x: 505, y: 150 }, '64': { x: 605, y: 150 },
+      '63': { x: 705, y: 150 }, '2062': { x: 570, y: 300 }, '1062': { x: 665, y: 300 }, '62': { x: 760, y: 300 }, '4061': { x: 570, y: 450 },
+      '2061': { x: 665, y: 450 }, '61': { x: 760, y: 450 }, '5061': { x: 570, y: 550 }, '3061': { x: 665, y: 550 }, '1061': { x: 760, y: 550 },
+      '88': { x: 185, y: 250 }, '89': { x: 280, y: 250 }, '90': { x: 375, y: 250 }, '82': { x: 185, y: 425 }, '81': { x: 280, y: 425 },
+      '80': { x: 375, y: 425 }, '1082': { x: 185, y: 525 }, '1081': { x: 280, y: 525 }, '1080': { x: 375, y: 525 }, '74': { x: 880, y: 500 },
+      '73': { x: 880, y: 400 }, '72': { x: 880, y: 300 }, '70': { x: 804, y: 30 }, '71': { x: 904, y: 30 }, '91': { x: 470, y: 250 },
+      '86': { x: -5, y: 250 }, '87': { x: 90, y: 250 }, '92': { x: 470, y: 425 }, '83': {x: 90, y: 400 }, '85': { x: -5, y: 400 }, '84': { x: -5, y: 550 },
+      '1083': { x: 90, y: 550 }
+    };
+    const saal3ObenDefaults = {
+      '252': { x: 40,  y: 125 }, '251': { x: 190, y: 125 }, '250': { x: 340, y: 125 }, '253': { x: 40,  y: 300 },
+      '256': { x: 265, y: 250 }, '255': { x: 190, y: 400 }, '254': { x: 40,  y: 500 }, '240': { x: 725, y: 125 },
+      '241': { x: 875, y: 125 }, '242': { x: 875, y: 275 }, '243': { x: 875, y: 425 }, '244': { x: 875, y: 575 },
+      '245': { x: 750, y: 500 }, '246': { x: 675, y: 350 }
+    };
+    const saal3UntenDefaults = {
+      '207':  { x: 720,  y: 200 }, '1207': { x: 830, y: 200 }, '206': { x: 720, y: 350 }, '1206': { x: 830, y: 350 },
+      '205':  { x: 720,  y: 500 }, '1205': { x: 830, y: 500 }, '204': { x: 720, y: 650 }, '1204': { x: 830, y: 650 },
+      '203':  { x: 720,  y: 800 }, '1203': { x: 830, y: 800 }, '202': { x: 720, y: 950 }, '1202': { x: 830, y: 950 }, '201': { x: 780, y: 1100 }
+    };
+    const saal3BuehneDefaults = {
+      '5226': { x: 50,  y: 30  }, '3226': { x: 150, y: 30  }, '1226': { x: 250, y: 30  },
+      '4226': { x: 50,  y: 130 }, '2226': { x: 150, y: 130 }, '226':  { x: 250, y: 130 },
+      '1227': { x: 650, y: 30  }, '227':  { x: 650, y: 130 }, '223':  { x: 350, y: 400 },
+      '1228': { x: 750, y: 30  }, '228':  { x: 750, y: 130 }, '224':  { x: 100, y: 300 },
+      '1229': { x: 850, y: 30  }, '229':  { x: 850, y: 130 }, '1222': { x: 550, y: 250 },
+      '222':  { x: 550, y: 400 }, '220':  { x: 700, y: 450 }, '1220': { x: 700, y: 300 },
+      '221':  { x: 850, y: 450 }, '1221': { x: 850, y: 300 }, '225':  { x: 350, y: 250 },
+      '1225': { x: 250, y: 250 }
+    };
+
+    function getDefMapForRoom(roomKey) {
+      return {
+        'hr-vorne': hrVorneDefaults,
+        'hr-oben': hrObenDefaults,
+        'saal1-2': saal12Defaults,
+        'saal3-oben': saal3ObenDefaults,
+        'saal3-unten': saal3UntenDefaults,
+        'saal3-buehne': saal3BuehneDefaults
+      }[roomKey] || {};
+    }
+
+    function getActiveRoomTables(roomKey) {
+      const hiddenSubs = getHiddenMergedSubs();
+      const list = [];
+      const seen = new Set();
+
+      (defaultTablesConfig[roomKey] || []).forEach(id => {
+        const clean = String(id).trim();
+        if (!clean || seen.has(clean)) return;
+        if (!(appData.deletedBaseTische || []).includes(clean) && !hiddenSubs.has(clean)) {
+          seen.add(clean);
+          list.push(clean);
+        }
+      });
+
+      ((appData.customTische && appData.customTische[roomKey]) || []).forEach(id => {
+        const clean = String(id).trim();
+        if (!clean || seen.has(clean)) return;
+        if (!hiddenSubs.has(clean)) {
+          seen.add(clean);
+          list.push(clean);
+        }
+      });
+
+      return list;
+    }
+
+    function buildRoomStandardSnapshot(roomKey) {
+      const defMap = getDefMapForRoom(roomKey);
+      const tables = getActiveRoomTables(roomKey);
+      const positions = {};
+      const seats = {};
+      const originSeats = {};
+
+      tables.forEach(tId => {
+        const pos = (appData.tischPositionen && appData.tischPositionen[roomKey] && appData.tischPositionen[roomKey][tId])
+                  || defMap[tId]
+                  || { x: 100, y: 100 };
+        positions[tId] = { x: Number(pos.x), y: Number(pos.y) };
+        const sVal = getTableSeats(tId);
+        seats[tId] = Number(sVal);
+        originSeats[tId] = Number(getOriginSeats(tId));
+      });
+
+      return {
+        tables,
+        positions,
+        seats,
+        originSeats,
+        updatedAt: Date.now()
+      };
+    }
+
+    function syncTablePositionInStandard(roomKey, tischId, newPos) {
+      const cleanId = String(tischId || '').trim();
+      if (!cleanId || !appData.roomStandards || !appData.roomStandards[roomKey]) return;
+      const std = appData.roomStandards[roomKey];
+      const stdTables = Array.isArray(std.tables) ? std.tables.map(id => String(id).trim()) : [];
+      if (!stdTables.includes(cleanId)) return;
+
+      std.positions = std.positions || {};
+      std.positions[cleanId] = { x: Number(newPos.x), y: Number(newPos.y) };
+      std.updatedAt = Date.now();
+    }
+
+    function addTableToRoomStandard(roomKey, tischId, pos, seatCount) {
+      const cleanId = String(tischId || '').trim();
+      if (!cleanId) return;
+      if (!appData.roomStandards) appData.roomStandards = {};
+      if (!appData.roomStandards[roomKey]) {
+        appData.roomStandards[roomKey] = buildRoomStandardSnapshot(roomKey);
+      }
+      const std = appData.roomStandards[roomKey];
+      std.tables = std.tables || [];
+      std.positions = std.positions || {};
+      std.seats = std.seats || {};
+      std.originSeats = std.originSeats || {};
+
+      if (!std.tables.includes(cleanId)) {
+        std.tables.push(cleanId);
+      }
+      std.positions[cleanId] = { x: Number(pos?.x ?? 100), y: Number(pos?.y ?? 100) };
+      const count = Number(seatCount) || 4;
+      std.seats[cleanId] = count;
+      std.originSeats[cleanId] = count;
+      std.updatedAt = Date.now();
+    }
+
+    function removeTableFromRoomStandard(roomKey, tischId) {
+      const cleanId = String(tischId || '').trim();
+      if (!appData.roomStandards || !appData.roomStandards[roomKey]) return;
+      const std = appData.roomStandards[roomKey];
+      std.tables = (std.tables || []).filter(id => String(id).trim() !== cleanId);
+      if (std.positions) delete std.positions[cleanId];
+      if (std.seats) delete std.seats[cleanId];
+      if (std.originSeats) delete std.originSeats[cleanId];
+      std.updatedAt = Date.now();
+    }
+
+    window.openStandardModal = function() {
+      const modal = document.getElementById('genericModal');
+      const title = document.getElementById('modalTitle');
+      const container = document.getElementById('modalContentContainer');
+      const errorMsg = document.getElementById('modalError');
+      const btnsContainer = document.getElementById('modalButtonsContainer');
+
+      errorMsg.style.display = 'none';
+      const roomLabel = roomNames[activeRoom] || activeRoom;
+      const std = appData.roomStandards && appData.roomStandards[activeRoom];
+      const stdTables = (std && Array.isArray(std.tables)) ? std.tables.map(id => String(id).trim()) : [];
+
+      title.textContent = `Standard – ${roomLabel}`;
+
+      let listHtml = '';
+      if (stdTables.length === 0) {
+        listHtml = `<p style="font-size:12px; color:#94a3b8; margin:8px 0;">Für diesen Raum ist noch kein eigener Standard gespeichert (es gilt das Basis-Layout).</p>`;
+      } else {
+        listHtml = `<h4>Tische im Raum-Standard (${stdTables.length})</h4><div class="standard-list">`;
+        stdTables.forEach(tId => {
+          const sCount = (std.originSeats && std.originSeats[tId] !== undefined)
+            ? std.originSeats[tId]
+            : ((std.seats && std.seats[tId] !== undefined) ? std.seats[tId] : getOriginSeats(tId));
+          const pos = (std.positions && std.positions[tId]) || getDefMapForRoom(activeRoom)[tId] || { x: 100, y: 100 };
+          listHtml += `
+            <div class="standard-item">
+              <div class="standard-info">
+                <span class="standard-title">Tisch ${tId}</span>
+                <span class="standard-sub">Ursprung: ${sCount} Plätze • Pos: (${pos.x}, ${pos.y})</span>
+              </div>
+              <button class="btn-small btn-remove-std" type="button" onclick="removeStandardTableAction('${tId}')">❌ Aus Standard</button>
+            </div>
+          `;
+        });
+        listHtml += `</div>`;
+      }
+
+      container.innerHTML = `
+        <p style="font-size:12px; color:#94a3b8; margin:0 0 10px 0;">
+          Speichere den aktuellen Stand (inkl. Positionen & Plätze) als Raum-Standard oder entferne einzelne Tische wieder daraus.
+        </p>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-gold" type="button" onclick="saveCurrentRoomAsStandard()">💾 Aktuellen Raum als Standard</button>
+          ${std ? `<button class="btn btn-reset-danger" type="button" onclick="clearRoomStandardAction()">🗑️ Standard löschen</button>` : ''}
+        </div>
+        ${listHtml}
+      `;
+
+      btnsContainer.innerHTML = `
+        <button class="btn" type="button" onclick="closeModal()">Schließen</button>
+      `;
+
+      modal.classList.add('active');
+    };
+
+    window.saveCurrentRoomAsStandard = function() {
+      saveStateForUndo();
+      if (!appData.roomStandards) appData.roomStandards = {};
+      appData.roomStandards[activeRoom] = buildRoomStandardSnapshot(activeRoom);
+      saveToFirebase();
+      openStandardModal();
+    };
+
+    window.removeStandardTableAction = function(tischId) {
+      saveStateForUndo();
+      removeTableFromRoomStandard(activeRoom, tischId);
+      saveToFirebase();
+      openStandardModal();
+    };
+
+    window.clearRoomStandardAction = function() {
+      if (!confirm(`Gespeicherten Standard für "${roomNames[activeRoom] || activeRoom}" wirklich löschen?`)) return;
+      saveStateForUndo();
+      if (appData.roomStandards) {
+        delete appData.roomStandards[activeRoom];
+      }
+      saveToFirebase();
+      openStandardModal();
+    };
+
+    function getOriginSeats(tischId) {
+      const cleanId = String(tischId || '').trim();
+      if (appData.ursprungsPlaetze && appData.ursprungsPlaetze[cleanId] !== undefined) {
+        return Number(appData.ursprungsPlaetze[cleanId]);
+      }
+      if (presetOriginSeats[cleanId] !== undefined) {
+        return Number(presetOriginSeats[cleanId]);
+      }
+      return 4;
+    }
+
+    function getHiddenMergedSubs() {
+      const hidden = new Set();
+      Object.values(appData.zusammengeführteTische || {}).forEach(subList => {
+        (subList || []).forEach(subId => hidden.add(subId.toString().trim()));
+      });
+      return hidden;
+    }
+
+    function getAllCombos() {
+      const activeDefaults = defaultCombos.filter(c => !(appData.deletedDefaultCombos || []).includes(c.id));
+      return [...activeDefaults, ...(appData.savedCombos || [])];
+    }
+
+    function getTableSeats(tischId) {
+      let isMerged = (appData.zusammengeführteTische && appData.zusammengeführteTische[tischId] && appData.zusammengeführteTische[tischId].length > 0);
+      if (isMerged && appData.customMergedSeats && appData.customMergedSeats[tischId] !== undefined) {
+        return Number(appData.customMergedSeats[tischId]);
+      }
+
+      let baseSeats = (appData.tischPlaetze && appData.tischPlaetze[tischId]) !== undefined
+                      ? Number(appData.tischPlaetze[tischId])
+                      : getOriginSeats(tischId);
+      let total = baseSeats;
+      if (isMerged) {
+        appData.zusammengeführteTische[tischId].forEach(subId => {
+          let subSeats = (appData.tischPlaetze && appData.tischPlaetze[subId]) !== undefined
+                         ? Number(appData.tischPlaetze[subId])
+                         : getOriginSeats(subId);
+          total += subSeats;
+        });
+      }
+      return total;
+    }
+
+    function evaluateComboAvailability(combo) {
+      const mainClean = combo.mainTable.toString().trim();
+      const involved = [mainClean, ...(combo.addTables || []).map(id => id.toString().trim())];
+      const existingTables = getAllExistingTables();
+      let dirtyTables = [];
+
+      for (const tId of involved) {
+        if (!existingTables.has(tId) || appData.zusammengeführteTische?.[tId]?.length > 0) {
+          return { available: false, reason: 'missing_or_merged' };
+        }
+        const st = (appData.tischStatus && appData.tischStatus[tId]) || 'frei';
+        if (st === 'belegt') {
+          return { available: false, reason: 'occupied' };
+        }
+        if (st === 'dreckig') {
+          dirtyTables.push(tId);
+        }
+      }
+
+      let warningText = null;
+      if (dirtyTables.length === 1) {
+        warningText = `Tisch ${dirtyTables[0]} muss sauber gemacht werden`;
+      } else if (dirtyTables.length > 1) {
+        warningText = `Tische ${dirtyTables.join(', ')} müssen sauber gemacht werden`;
+      }
+
+      return {
+        available: true,
+        readyNow: dirtyTables.length === 0,
+        warningText
+      };
+    }
+
+    window.executeComboById = function(comboId) {
+      const combo = getAllCombos().find(c => c.id === comboId);
+      if (!combo) return;
+
+      const check = evaluateComboAvailability(combo);
+      if (!check.available) {
+        alert("Diese Kombination kann aktuell nicht ausgeführt werden.");
+        return;
+      }
+
+      const mainClean = combo.mainTable.toString().trim();
+
+      saveStateForUndo();
+      if (!appData.zusammengeführteTische) appData.zusammengeführteTische = {};
+      if (!appData.zusammengeführteTische[mainClean]) appData.zusammengeführteTische[mainClean] = [];
+      if (!appData.deletedBaseTische) appData.deletedBaseTische = [];
+
+      (combo.addTables || []).forEach(rawSubId => {
+        const subId = rawSubId.toString().trim();
+        if (!appData.zusammengeführteTische[mainClean].includes(subId)) {
+          appData.zusammengeführteTische[mainClean].push(subId);
+        }
+
+        const isBaseAnywhere = Object.values(defaultTablesConfig).some(list => list.includes(subId));
+        if (isBaseAnywhere && !appData.deletedBaseTische.includes(subId)) {
+          appData.deletedBaseTische.push(subId);
+        }
+
+        Object.keys(appData.customTische || {}).forEach(rKey => {
+          appData.customTische[rKey] = (appData.customTische[rKey] || []).filter(id => id.toString().trim() !== subId);
+        });
+
+        delete appData.zusammengeführteTische[subId];
+      });
+
+      if (combo.seats && Number(combo.seats) > 0) {
+        if (!appData.customMergedSeats) appData.customMergedSeats = {};
+        appData.customMergedSeats[mainClean] = Number(combo.seats);
+      }
+
+      saveToFirebase();
+      renderRoom();
+      jumpToTable(combo.room, mainClean);
+    };
+
+    function isBaseTable(tischId) {
+      const cleanId = String(tischId || '').trim();
+      return Object.values(defaultTablesConfig).some(list =>
+        (list || []).map(id => String(id).trim()).includes(cleanId)
+      );
+    }
+
+    function getSplitParentId(tischId) {
+      const cleanId = String(tischId || '').trim();
+      if (!cleanId) return null;
+
+      if (appData.gespalteneTische && appData.gespalteneTische[cleanId]) {
+        return String(appData.gespalteneTische[cleanId]).trim();
+      }
+
+      return null;
+    }
+
+    function revertSplitToParent(splitTableId, parentId) {
+      const currentParentSeats = getTableSeats(parentId);
+      const splitSeats = getTableSeats(splitTableId);
+      const suggestedTotalSeats = currentParentSeats + splitSeats;
+
+      const seatsInput = prompt(
+        `Abgespaltenen Tisch ${splitTableId} entfernen und auf Ursprungstisch ${parentId} zurücksetzen.
+Wie viele Personen sollen an Tisch ${parentId} sitzen können?`,
+        String(suggestedTotalSeats)
+      );
+      if (seatsInput === null) return;
+
+      const newParentSeats = parseInt(seatsInput, 10);
+      if (!newParentSeats || newParentSeats < 1) {
+        alert("Bitte eine gültige Personenzahl (mindestens 1) eingeben.");
+        return;
+      }
+
+      saveStateForUndo();
+
+      Object.keys(appData.customTische || {}).forEach(rKey => {
+        appData.customTische[rKey] = (appData.customTische[rKey] || []).filter(id => id.toString().trim() !== splitTableId);
+      });
+      if (appData.gespalteneTische && appData.gespalteneTische[splitTableId]) {
+        delete appData.gespalteneTische[splitTableId];
+      }
+      if (appData.tischPlaetze && appData.tischPlaetze[splitTableId] !== undefined) {
+        delete appData.tischPlaetze[splitTableId];
+      }
+      if (appData.tischStatus && appData.tischStatus[splitTableId] !== undefined) {
+        delete appData.tischStatus[splitTableId];
+      }
+      Object.keys(appData.tischPositionen || {}).forEach(rKey => {
+        if (appData.tischPositionen[rKey] && appData.tischPositionen[rKey][splitTableId] !== undefined) {
+          delete appData.tischPositionen[rKey][splitTableId];
+        }
+      });
+
+      appData.deletedBaseTische = (appData.deletedBaseTische || []).filter(id => id !== parentId);
+      if (!appData.tischPlaetze) appData.tischPlaetze = {};
+      appData.tischPlaetze[parentId] = newParentSeats;
+
+      saveToFirebase();
+      renderRoom();
+    }
+
+    function updateCanvasSvgVars() {
+      document.querySelectorAll('.canvas').forEach(c => {
+        const bg = window.getComputedStyle(c).backgroundImage;
+        if (bg && bg !== 'none') {
+          c.style.setProperty('--active-bg', bg);
+        }
+      });
+    }
+
+    function saveStateForUndo() {
+      actionHistory.push(JSON.parse(JSON.stringify(appData)));
+      if (actionHistory.length > 20) actionHistory.shift();
+    }
+
+    window.undoLastAction = function() {
+      if (actionHistory.length === 0) {
+        alert("Keine weiteren Aktionen zum Rückgängigmachen vorhanden.");
+        return;
+      }
+      appData = actionHistory.pop();
+      renderRoom();
+      saveToFirebase();
+    };
+
+    async function saveToFirebase() {
+      try {
+        await set(ref(db, 'restaurant/layoutData'), appData);
+      } catch (e) {
+        console.error("Fehler beim Speichern in Realtime Database: ", e);
+      }
+    }
+
+    function resolveRoomForTable(tischId, fallbackRoom) {
+      if (fallbackRoom && roomNames[fallbackRoom]) return fallbackRoom;
+      const cleanId = String(tischId || '').trim();
+      if (!cleanId) return 'hr-vorne';
+
+      for (const [rKey, list] of Object.entries(defaultTablesConfig)) {
+        if (list.includes(cleanId)) return rKey;
+      }
+      if (appData.customTische) {
+        for (const [rKey, list] of Object.entries(appData.customTische)) {
+          if ((list || []).map(String).includes(cleanId)) return rKey;
+        }
+      }
+      for (const [rKey, posMap] of Object.entries(appData.tischPositionen || {})) {
+        if (posMap && posMap[cleanId]) return rKey;
+      }
+      return 'hr-vorne';
+    }
+
+    function handleIncomingNavigation() {
+      if (initialUrlHandled) return;
+      const params = new URLSearchParams(window.location.search);
+      const rawRoom = params.get('room');
+      const rawTable = params.get('table');
+
+      if (!rawRoom && !rawTable) {
+        initialUrlHandled = true;
+        return;
+      }
+
+      initialUrlHandled = true;
+      const targetRoom = resolveRoomForTable(rawTable, rawRoom);
+      const tabEl = document.querySelector(`.tab[data-room="${targetRoom}"]`);
+
+      requestAnimationFrame(() => {
+        if (rawTable) {
+          jumpToTable(targetRoom, String(rawTable).trim());
+        } else {
+          switchRoom(targetRoom, tabEl);
+        }
+        window.history.replaceState({}, document.title, window.location.pathname);
+      });
+    }
+
+    const dbRef = ref(db, 'restaurant/layoutData');
+    onValue(dbRef, (snapshot) => {
+      if (isDraggingTable) return;
+      const data = snapshot.val();
+      if (data) {
+        appData.gespalteneTische = data.gespalteneTische || {};
+        appData.zusammengeführteTische = data.zusammengeführteTische || {};
+        appData.customTische = data.customTische || {};
+        appData.roomStandards = data.roomStandards || {};
+        appData.deletedBaseTische = data.deletedBaseTische || [];
+        appData.tischPositionen = data.tischPositionen || {};
+        appData.tischStatus = data.tischStatus || {};
+        appData.tischPlaetze = data.tischPlaetze || {};
+        appData.ursprungsPlaetze = data.ursprungsPlaetze || {};
+        appData.customMergedSeats = data.customMergedSeats || {};
+        appData.savedCombos = data.savedCombos || [];
+        appData.deletedDefaultCombos = data.deletedDefaultCombos || [];
+        appData.customBoxes = data.customBoxes || {};
+        appData.customTexts = data.customTexts || {};
+        appData.customLines = data.customLines || {};
+        renderRoom();
+        handleIncomingNavigation();
+      } else {
+        appData.customTische = JSON.parse(JSON.stringify(defaultTablesConfig));
+        saveToFirebase();
+      }
+    });
+
+    window.findTableForGuests = function() {
+      const needed = parseInt(document.getElementById('guestCountInput').value, 10);
+      if (!needed || needed < 1) {
+        alert("Bitte eine gültige Personenanzahl eingeben.");
+        return;
+      }
+
+      const hiddenSubs = getHiddenMergedSubs();
+      let matches = [];
+      Object.keys(defaultTablesConfig).forEach(roomKey => {
+        let roomTables = [];
+        const baseList = defaultTablesConfig[roomKey] || [];
+        baseList.forEach(id => {
+          const clean = id.toString().trim();
+          if (!appData.deletedBaseTische.includes(clean) && !hiddenSubs.has(clean)) roomTables.push(clean);
+        });
+        if (appData.customTische[roomKey]) {
+          appData.customTische[roomKey].forEach(id => {
+            const clean = id.toString().trim();
+            if (!roomTables.includes(clean) && !hiddenSubs.has(clean)) roomTables.push(clean);
+          });
+        }
+
+        roomTables.forEach(tischId => {
+          let status = (appData.tischStatus && appData.tischStatus[tischId]) || 'frei';
+          if (status === 'frei') {
+            let seats = getTableSeats(tischId);
+            if (seats >= needed) {
+              let displayName = tischId;
+              if (appData.zusammengeführteTische && appData.zusammengeführteTische[tischId]?.length > 0) {
+                displayName = [tischId, ...appData.zusammengeführteTische[tischId]].join(' + ');
+              }
+              matches.push({
+                tischId,
+                displayName,
+                roomKey,
+                roomName: roomNames[roomKey] || roomKey,
+                seats,
+                diff: seats - needed
+              });
+            }
+          }
+        });
+      });
+      matches.sort((a, b) => a.diff - b.diff);
+
+      let comboMatches = [];
+      getAllCombos().forEach(combo => {
+        if (Number(combo.seats) >= needed) {
+          const evalRes = evaluateComboAvailability(combo);
+          if (evalRes.available) {
+            comboMatches.push({
+              ...combo,
+              label: [combo.mainTable, ...(combo.addTables || [])].join(' + '),
+              roomName: roomNames[combo.room] || combo.room,
+              diff: Number(combo.seats) - needed,
+              readyNow: evalRes.readyNow,
+              warningText: evalRes.warningText
+            });
+          }
+        }
+      });
+      comboMatches.sort((a, b) => (a.readyNow === b.readyNow ? a.diff - b.diff : a.readyNow ? -1 : 1));
+
+      const modal = document.getElementById('genericModal');
+      const title = document.getElementById('modalTitle');
+      const container = document.getElementById('modalContentContainer');
+      const errorMsg = document.getElementById('modalError');
+      const btnsContainer = document.getElementById('modalButtonsContainer');
+
+      errorMsg.style.display = 'none';
+      title.textContent = `Vorschläge für ${needed} Personen`;
+      btnsContainer.innerHTML = `<button class="btn" type="button" onclick="closeModal()">Schließen</button>`;
+
+      let html = '';
+
+      if (matches.length === 0 && comboMatches.length === 0) {
+        html = `<p style="font-size:13px; color:#94a3b8;">Kein freier Tisch und keine verfügbare Kombination für ${needed} Personen gefunden.</p>`;
+      } else {
+        if (matches.length > 0) {
+          html += `<h4>Freie Tische</h4><div class="suggestion-list">`;
+          matches.forEach(m => {
+            let fitText = m.diff === 0 ? '✨ Perfekt' : `+${m.diff} frei`;
+            html += `
+              <div class="suggestion-item">
+                <div class="suggestion-info">
+                  <span class="suggestion-title">Tisch ${m.displayName}</span>
+                  <span class="suggestion-sub">${m.roomName} • ${m.seats} Plätze</span>
+                  <span class="suggestion-badge">${fitText}</span>
+                </div>
+                <div class="suggestion-actions">
+                  <button class="btn-small btn-show" onclick="jumpToTable('${m.roomKey}', '${m.tischId}')">👁️ Zeigen</button>
+                  <button class="btn-small btn-occupy" onclick="occupyFoundTable('${m.roomKey}', '${m.tischId}')">🔴 Belegen</button>
+                </div>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+
+        if (comboMatches.length > 0) {
+          html += `<h4>Mögliche Kombinationen</h4><div class="suggestion-list">`;
+          comboMatches.forEach(c => {
+            let fitText = c.diff === 0 ? '✨ Perfekt' : `+${c.diff} frei`;
+            html += `
+              <div class="suggestion-item ${c.warningText ? 'dirty-warn' : ''}">
+                <div class="suggestion-info">
+                  <span class="suggestion-title">Kombi ${c.label}</span>
+                  <span class="suggestion-sub">${c.roomName} • ${c.seats} Plätze</span>
+                  ${c.warningText
+                    ? `<span class="dirty-warning-text">⚠️ ${c.warningText}</span>`
+                    : `<span class="suggestion-badge">${fitText} • Sofort bereit</span>`
+                  }
+                </div>
+                <div class="suggestion-actions">
+                  <button class="btn-small btn-combine" onclick="executeComboById('${c.id}')">🔗 Kombinieren</button>
+                </div>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+      }
+
+      container.innerHTML = html;
+      modal.classList.add('active');
+    };
+
+    window.jumpToTable = function(roomKey, tischId) {
+      closeModal();
+      const finalRoom = resolveRoomForTable(tischId, roomKey);
+      const tabEl = document.querySelector(`.tab[data-room="${finalRoom}"]`);
+      switchRoom(finalRoom, tabEl);
+
+      highlightedTableId = tischId;
+      renderRoom();
+
+      let pos = (appData.tischPositionen[finalRoom] && appData.tischPositionen[finalRoom][tischId])
+                || getDefMapForRoom(finalRoom)[tischId]
+                || { x: 100, y: 100 };
+
+      const vp = document.getElementById('viewport');
+      isFitted = false;
+      document.getElementById('fit-btn').classList.remove('btn-active');
+      vp.classList.remove('locked');
+      currentZoom = 1.0;
+      applyZoom();
+
+      const targetX = Math.max(0, pos.x - vp.clientWidth / 2 + 45);
+      const targetY = Math.max(0, pos.y - vp.clientHeight / 2 + 45);
+      vp.scrollTo({ left: targetX, top: targetY, behavior: 'smooth' });
+
+      setTimeout(() => {
+        if (highlightedTableId === tischId) {
+          highlightedTableId = null;
+          renderRoom();
+        }
+      }, 4500);
+    };
+
+    window.occupyFoundTable = function(roomKey, tischId) {
+      saveStateForUndo();
+      if (!appData.tischStatus) appData.tischStatus = {};
+      appData.tischStatus[tischId] = 'belegt';
+      saveToFirebase();
+      jumpToTable(roomKey, tischId);
+    };
+
+    window.openSeatsModal = function(tischId, e) {
+      if (e) e.stopPropagation();
+      const modal = document.getElementById('genericModal');
+      const title = document.getElementById('modalTitle');
+      const container = document.getElementById('modalContentContainer');
+      const errorMsg = document.getElementById('modalError');
+      const btnsContainer = document.getElementById('modalButtonsContainer');
+
+      errorMsg.style.display = 'none';
+      const isMerged = (appData.zusammengeführteTische && appData.zusammengeführteTische[tischId] && appData.zusammengeführteTische[tischId].length > 0);
+      const currentSeats = getTableSeats(tischId);
+      const originSeats = getOriginSeats(tischId);
+
+      const displayTitle = isMerged
+        ? `Gesamtplätze für ${[tischId, ...appData.zusammengeführteTische[tischId]].join(' + ')}`
+        : `Sitzplätze für Tisch ${tischId}`;
+
+      title.textContent = displayTitle;
+      container.innerHTML = `
+        <p style="font-size:12px; color:#94a3b8; margin:0 0 8px 0;">
+          ${isMerged
+            ? 'Gesamtzahl inklusive Stühle vor Kopf angeben:'
+            : `Definierter Ursprung für Tisch ${tischId}: <strong>${originSeats} Plätze</strong>`
+          }
+        </p>
+        <input type="number" id="seatsInput" min="1" max="100" value="${currentSeats}">
+      `;
+
+      const showResetOrigin = !isMerged && currentSeats !== originSeats;
+      btnsContainer.innerHTML = `
+        <button class="btn" type="button" onclick="closeModal()">Abbrechen</button>
+        ${!isMerged ? `<button class="btn btn-gold" type="button" id="setOriginBtn">⭐ Als Ursprung</button>` : ''}
+        ${showResetOrigin ? `<button class="btn btn-origin" type="button" id="resetOriginBtn">↺ Ursprung (${originSeats})</button>` : ''}
+        <button class="btn btn-active" type="button" id="modalConfirmBtn">Speichern</button>
+      `;
+
+      const readValidSeats = () => {
+        const val = parseInt(document.getElementById('seatsInput').value, 10);
+        if (!val || val < 1) {
+          errorMsg.textContent = 'Bitte mindestens 1 Platz angeben.';
+          errorMsg.style.display = 'block';
+          return null;
+        }
+        return val;
+      };
+
+      document.getElementById('modalConfirmBtn').onclick = () => {
+        const val = readValidSeats();
+        if (val === null) return;
+        saveStateForUndo();
+        if (isMerged) {
+          if (!appData.customMergedSeats) appData.customMergedSeats = {};
+          appData.customMergedSeats[tischId] = val;
+        } else {
+          if (!appData.tischPlaetze) appData.tischPlaetze = {};
+          appData.tischPlaetze[tischId] = val;
+        }
+        saveToFirebase();
+        closeModal();
+        renderRoom();
+      };
+
+      const originBtn = document.getElementById('setOriginBtn');
+      if (originBtn) {
+        originBtn.onclick = () => {
+          const val = readValidSeats();
+          if (val === null) return;
+          saveStateForUndo();
+          if (!appData.ursprungsPlaetze) appData.ursprungsPlaetze = {};
+          if (!appData.tischPlaetze) appData.tischPlaetze = {};
+          appData.ursprungsPlaetze[tischId] = val;
+          appData.tischPlaetze[tischId] = val;
+          if (appData.roomStandards && appData.roomStandards[activeRoom] && (appData.roomStandards[activeRoom].tables || []).includes(tischId)) {
+            appData.roomStandards[activeRoom].originSeats = appData.roomStandards[activeRoom].originSeats || {};
+            appData.roomStandards[activeRoom].seats = appData.roomStandards[activeRoom].seats || {};
+            appData.roomStandards[activeRoom].originSeats[tischId] = val;
+            appData.roomStandards[activeRoom].seats[tischId] = val;
+          }
+          saveToFirebase();
+          closeModal();
+          renderRoom();
+        };
+      }
+
+      const resetOriginBtn = document.getElementById('resetOriginBtn');
+      if (resetOriginBtn) {
+        resetOriginBtn.onclick = () => {
+          saveStateForUndo();
+          if (!appData.tischPlaetze) appData.tischPlaetze = {};
+          appData.tischPlaetze[tischId] = originSeats;
+          saveToFirebase();
+          closeModal();
+          renderRoom();
+        };
+      }
+
+      modal.classList.add('active');
+    };
+
+    window.changeZoom = function(delta) {
+      isFitted = false;
+      document.getElementById('fit-btn').classList.remove('btn-active');
+      document.getElementById('viewport').classList.remove('locked');
+      currentZoom = Math.min(Math.max(0.3, currentZoom + delta), 2.5);
+      applyZoom();
+    };
+
+    window.resetZoom = function() {
+      isFitted = false;
+      document.getElementById('fit-btn').classList.remove('btn-active');
+      document.getElementById('viewport').classList.remove('locked');
+      currentZoom = 0.8;
+      applyZoom();
+    };
+
+    window.centerView = function() {
+      isFitted = false;
+      document.getElementById('fit-btn').classList.remove('btn-active');
+      document.getElementById('viewport').classList.remove('locked');
+      document.getElementById('viewport').scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+      resetZoom();
+    };
+
+    window.toggleFitToScreen = function() {
+      const vp = document.getElementById('viewport');
+      const fitBtn = document.getElementById('fit-btn');
+      const activeCanvas = document.querySelector('.canvas.active');
+      if (!activeCanvas) return;
+
+      if (isFitted) {
+        isFitted = false;
+        fitBtn.classList.remove('btn-active');
+        vp.classList.remove('locked');
+        currentZoom = 0.8;
+        applyZoom();
+        vp.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+        return;
+      }
+
+      isFitted = true;
+      fitBtn.classList.add('btn-active');
+      vp.classList.add('locked');
+      currentZoom = vp.clientWidth / activeCanvas.offsetWidth;
+      applyZoom();
+      vp.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+    };
+
+    function applyZoom() {
+      document.querySelectorAll('.canvas').forEach(c => {
+        c.style.transform = `scale(${currentZoom})`;
+      });
+    }
+
+    function getAllExistingTables() {
+      const existing = new Set();
+      const hiddenSubs = getHiddenMergedSubs();
+      Object.keys(defaultTablesConfig).forEach(roomKey => {
+        const baseList = defaultTablesConfig[roomKey];
+        baseList.forEach(id => {
+          const trimmed = id.toString().trim();
+          if (!appData.deletedBaseTische.includes(trimmed) && !hiddenSubs.has(trimmed)) existing.add(trimmed);
+        });
+        if (appData.customTische[roomKey]) {
+          appData.customTische[roomKey].forEach(ctId => {
+            const trimmed = ctId.toString().trim();
+            if (!hiddenSubs.has(trimmed)) existing.add(trimmed);
+          });
+        }
+      });
+      return existing;
+    }
+
+    window.switchRoom = function(roomKey, el) {
+      const target = roomNames[roomKey] ? roomKey : 'hr-vorne';
+      document.querySelectorAll('.tab').forEach(t => {
+        t.classList.toggle('active', t.getAttribute('data-room') === target);
+      });
+      document.querySelectorAll('.canvas').forEach(c => {
+        c.classList.toggle('active', c.id === target);
+      });
+      activeRoom = target;
+      isLineDrawing = false;
+      isMergingMode = false;
+      document.getElementById('merge-tables-btn').classList.remove('btn-active');
+      document.getElementById('add-line-btn').classList.remove('btn-active');
+      renderRoom();
+    };
+
+    window.toggleEditMode = function() {
+      isEditMode = !isEditMode;
+      const btn = document.getElementById('edit-toggle');
+      const adminTools = document.querySelectorAll('.admin-tool');
+      if (isEditMode) {
+        document.body.classList.add('edit-mode');
+        btn.classList.add('btn-active');
+        btn.textContent = '💾 Fertig';
+        adminTools.forEach(el => el.style.display = 'inline-block');
+      } else {
+        document.body.classList.remove('edit-mode');
+        btn.classList.remove('btn-active');
+        btn.textContent = '🖐️ Bearbeiten';
+        adminTools.forEach(el => el.style.display = 'none');
+        isLineDrawing = false;
+        isMergingMode = false;
+        document.getElementById('merge-tables-btn').classList.remove('btn-active');
+        document.getElementById('add-line-btn').classList.remove('btn-active');
+      }
+      renderRoom();
+    };
+
+    window.openLabelModal = function(type) {
+      const modal = document.getElementById('genericModal');
+      const title = document.getElementById('modalTitle');
+      const container = document.getElementById('modalContentContainer');
+      const errorMsg = document.getElementById('modalError');
+      const btnsContainer = document.getElementById('modalButtonsContainer');
+
+      errorMsg.style.display = 'none';
+      btnsContainer.innerHTML = `
+        <button class="btn" type="button" onclick="closeModal()">Abbrechen</button>
+        <button class="btn btn-active" type="button" id="modalConfirmBtn">Bestätigen</button>
+      `;
+      const confirmBtn = document.getElementById('modalConfirmBtn');
+      modal.classList.add('active');
+
+      if (type === 'table') {
+        title.textContent = 'Neuen Tisch hinzufügen';
+        container.innerHTML = `
+          <input type="text" id="modalInput" placeholder="Tisch-Nummer (z.B. 99)">
+          <input type="number" id="newTableSeatsInput" min="1" max="50" value="4" placeholder="Sitzplätze / Ursprung (Standard: 4)">
+          <label class="checkbox-row">
+            <input type="checkbox" id="addToStandardCheck" checked>
+            <span>⭐ Direkt in den Standard dieses Raumes übernehmen</span>
+          </label>
+        `;
+        confirmBtn.onclick = () => {
+          const val = document.getElementById('modalInput').value.trim();
+          const seatsVal = parseInt(document.getElementById('newTableSeatsInput').value, 10) || 4;
+          const saveAsStandard = document.getElementById('addToStandardCheck')?.checked;
+          if (!val) return;
+          const existing = getAllExistingTables();
+          if (existing.has(val)) {
+            errorMsg.textContent = 'Tisch-Nummer existiert bereits!';
+            errorMsg.style.display = 'block';
+            return;
+          }
+          saveStateForUndo();
+          if (!appData.customTische[activeRoom]) appData.customTische[activeRoom] = [];
+          appData.customTische[activeRoom].push(val);
+          if (!appData.tischPositionen[activeRoom]) appData.tischPositionen[activeRoom] = {};
+          const startPos = { x: 100, y: 100 };
+          appData.tischPositionen[activeRoom][val] = { ...startPos };
+          if (!appData.tischPlaetze) appData.tischPlaetze = {};
+          if (!appData.ursprungsPlaetze) appData.ursprungsPlaetze = {};
+          appData.tischPlaetze[val] = seatsVal;
+          appData.ursprungsPlaetze[val] = seatsVal;
+
+          if (saveAsStandard) {
+            addTableToRoomStandard(activeRoom, val, startPos, seatsVal);
+          }
+
+          saveToFirebase();
+          closeModal();
+          renderRoom();
+        };
+      } else if (type === 'box') {
+        title.textContent = 'Neuen Kasten hinzufügen';
+        container.innerHTML = `
+          <input type="text" id="boxTitleInput" placeholder="Bezeichnung (z.B. Bar)">
+          <select id="boxColorInput">
+            <option value="#334155">Standard Grau</option>
+            <option value="#1e3a8a">Blau</option>
+            <option value="#14532d">Grün</option>
+            <option value="#7c2d12">Braun</option>
+          </select>
+        `;
+        confirmBtn.onclick = () => {
+          const name = document.getElementById('boxTitleInput').value.trim();
+          const color = document.getElementById('boxColorInput').value;
+          if (!name) return;
+          saveStateForUndo();
+          if (!appData.customBoxes[activeRoom]) appData.customBoxes[activeRoom] = [];
+          appData.customBoxes[activeRoom].push({ id: 'box_' + Date.now(), name, color, x: 100, y: 100, w: 200, h: 150 });
+          saveToFirebase();
+          closeModal();
+          renderRoom();
+        };
+      } else if (type === 'text') {
+        title.textContent = 'Neuen Text hinzufügen';
+        container.innerHTML = '<input type="text" id="modalInput" placeholder="Beschriftung (z.B. Ausgang)">';
+        confirmBtn.onclick = () => {
+          const val = document.getElementById('modalInput').value.trim();
+          if (!val) return;
+          saveStateForUndo();
+          if (!appData.customTexts[activeRoom]) appData.customTexts[activeRoom] = [];
+          appData.customTexts[activeRoom].push({ id: 'txt_' + Date.now(), text: val, x: 100, y: 100 });
+          saveToFirebase();
+          closeModal();
+          renderRoom();
+        };
+      }
+    };
+
+    window.openResetModal = function() {
+      if (confirm("Wirklich alle Tische auf 'frei' setzen?")) {
+        saveStateForUndo();
+        appData.tischStatus = {};
+        saveToFirebase();
+        renderRoom();
+      }
+    };
+
+    window.openRestoreModal = function() {
+      const savedStd = appData.roomStandards && appData.roomStandards[activeRoom];
+      const msg = savedStd
+        ? "Möchtest du diesen Raum auf deinen gespeicherten Standard zurücksetzen? Positionen, Plätze und Tische werden auf den Raum-Standard gesetzt."
+        : "Möchtest du das Standardlayout für diesen Raum wiederherstellen? Alle Positionen und Custom-Tische werden zurückgesetzt.";
+
+      if (confirm(msg)) {
+        saveStateForUndo();
+        appData.zusammengeführteTische = {};
+        appData.customMergedSeats = {};
+        appData.gespalteneTische = {};
+
+        if (savedStd && Array.isArray(savedStd.tables)) {
+          const stdTables = savedStd.tables.map(id => String(id).trim()).filter(Boolean);
+          const baseList = (defaultTablesConfig[activeRoom] || []).map(id => String(id).trim());
+
+          appData.deletedBaseTische = (appData.deletedBaseTische || []).filter(id => !baseList.includes(id));
+          baseList.forEach(bId => {
+            if (!stdTables.includes(bId) && !appData.deletedBaseTische.includes(bId)) {
+              appData.deletedBaseTische.push(bId);
+            }
+          });
+
+          appData.customTische[activeRoom] = stdTables.filter(tId => !baseList.includes(tId));
+
+          if (!appData.tischPositionen[activeRoom]) appData.tischPositionen[activeRoom] = {};
+          if (!appData.tischPlaetze) appData.tischPlaetze = {};
+          if (!appData.ursprungsPlaetze) appData.ursprungsPlaetze = {};
+
+          stdTables.forEach(tId => {
+            if (savedStd.positions && savedStd.positions[tId]) {
+              appData.tischPositionen[activeRoom][tId] = {
+                x: Number(savedStd.positions[tId].x),
+                y: Number(savedStd.positions[tId].y)
+              };
+            }
+            if (savedStd.originSeats && savedStd.originSeats[tId] !== undefined) {
+              appData.ursprungsPlaetze[tId] = Number(savedStd.originSeats[tId]);
+            }
+            if (savedStd.seats && savedStd.seats[tId] !== undefined) {
+              appData.tischPlaetze[tId] = Number(savedStd.seats[tId]);
+            } else if (savedStd.originSeats && savedStd.originSeats[tId] !== undefined) {
+              appData.tischPlaetze[tId] = Number(savedStd.originSeats[tId]);
+            }
+          });
+        } else {
+          appData.deletedBaseTische = appData.deletedBaseTische.filter(id => !defaultTablesConfig[activeRoom]?.includes(id));
+          appData.customTische[activeRoom] = [];
+          delete appData.tischPositionen[activeRoom];
+        }
+
+        saveToFirebase();
+        renderRoom();
+      }
+    };
+
+    window.closeModal = function() {
+      document.getElementById('genericModal').classList.remove('active');
+    };
+
+    window.startClickMergeMode = function() {
+      isMergingMode = !isMergingMode;
+      mergeFirstTable = null;
+      const btn = document.getElementById('merge-tables-btn');
+      if (isMergingMode) {
+        btn.classList.add('btn-active');
+        alert("Zusammenlegen aktiv: Klicke zuerst auf den Haupttisch und danach auf den Tisch, der hinzugefügt und entfernt werden soll.");
+      } else {
+        btn.classList.remove('btn-active');
+      }
+      renderRoom();
+    };
+
+    window.toggleLineDrawMode = function() {
+      isLineDrawing = !isLineDrawing;
+      const btn = document.getElementById('add-line-btn');
+      if (isLineDrawing) {
+        btn.classList.add('btn-active');
+        lineStartPoint = null;
+        alert("Linien-Modus aktiv: Klicke auf Start- und Endpunkt im Canvas.");
+      } else {
+        btn.classList.remove('btn-active');
+        lineStartPoint = null;
+      }
+      renderRoom();
+    };
+
+    window.deleteLastLine = function() {
+      if (!appData.customLines[activeRoom] || appData.customLines[activeRoom].length === 0) {
+        alert("Keine Linien vorhanden.");
+        return;
+      }
+      saveStateForUndo();
+      appData.customLines[activeRoom].pop();
+      saveToFirebase();
+      renderRoom();
+    };
+
+    window.clearAllLines = function() {
+      if (confirm("Alle gezeichneten Linien dieses Raumes löschen?")) {
+        saveStateForUndo();
+        appData.customLines[activeRoom] = [];
+        saveToFirebase();
+        renderRoom();
+      }
+    };
+
+    function renderRoom() {
+      updateCanvasSvgVars();
+      const canvas = document.getElementById(activeRoom);
+      if (!canvas) return;
+
+      canvas.innerHTML = '';
+
+      const svgNS = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(svgNS, "svg");
+      svg.setAttribute("class", "svg-layer");
+
+      if (appData.customLines[activeRoom]) {
+        appData.customLines[activeRoom].forEach((line, index) => {
+          const l = document.createElementNS(svgNS, "line");
+          l.setAttribute("x1", line.x1);
+          l.setAttribute("y1", line.y1);
+          l.setAttribute("x2", line.x2);
+          l.setAttribute("y2", line.y2);
+          l.setAttribute("class", "drawn-line");
+          svg.appendChild(l);
+
+          if (isEditMode) {
+            const hit = document.createElementNS(svgNS, "line");
+            hit.setAttribute("x1", line.x1);
+            hit.setAttribute("y1", line.y1);
+            hit.setAttribute("x2", line.x2);
+            hit.setAttribute("y2", line.y2);
+            hit.setAttribute("class", "line-click-target");
+            hit.onclick = (e) => {
+              e.stopPropagation();
+              if (confirm("Diese Linie löschen?")) {
+                saveStateForUndo();
+                appData.customLines[activeRoom].splice(index, 1);
+                saveToFirebase();
+                renderRoom();
+              }
+            };
+            svg.appendChild(hit);
+          }
+        });
+      }
+      canvas.appendChild(svg);
+
+      canvas.onclick = (e) => {
+        if (!isEditMode || !isLineDrawing) return;
+        const rect = canvas.getBoundingClientRect();
+        const clickX = Math.round((e.clientX - rect.left) / currentZoom);
+        const clickY = Math.round((e.clientY - rect.top) / currentZoom);
+
+        if (!lineStartPoint) {
+          lineStartPoint = { x: clickX, y: clickY };
+        } else {
+          saveStateForUndo();
+          if (!appData.customLines[activeRoom]) appData.customLines[activeRoom] = [];
+          appData.customLines[activeRoom].push({ x1: lineStartPoint.x, y1: lineStartPoint.y, x2: clickX, y2: clickY });
+          lineStartPoint = null;
+          isLineDrawing = false;
+          document.getElementById('add-line-btn').classList.remove('btn-active');
+          saveToFirebase();
+          renderRoom();
+        }
+      };
+
+      if (appData.customBoxes[activeRoom]) {
+        appData.customBoxes[activeRoom].forEach((box) => {
+          const wrapper = document.createElement('div');
+          wrapper.className = 'draggable-wrapper';
+          wrapper.style.left = box.x + 'px';
+          wrapper.style.top = box.y + 'px';
+          wrapper.style.width = box.w + 'px';
+          wrapper.style.height = box.h + 'px';
+          wrapper.style.zIndex = '2';
+
+          const bDiv = document.createElement('div');
+          bDiv.className = 'area-box';
+          bDiv.style.backgroundColor = box.color ? box.color + '40' : 'rgba(51, 65, 85, 0.25)';
+          bDiv.style.borderColor = box.color || '#94a3b8';
+
+          const title = document.createElement('div');
+          title.className = 'area-title';
+          title.textContent = box.name;
+          bDiv.appendChild(title);
+
+          if (isEditMode) {
+            const delBtn = document.createElement('div');
+            delBtn.className = 'edit-sub-btn edit-sub-btn-danger';
+            delBtn.style.position = 'absolute';
+            delBtn.style.top = '5px';
+            delBtn.style.right = '5px';
+            delBtn.textContent = '🗑️';
+            delBtn.onclick = (e) => {
+              e.stopPropagation();
+              if (confirm(`Kasten "${box.name}" löschen?`)) {
+                saveStateForUndo();
+                appData.customBoxes[activeRoom] = appData.customBoxes[activeRoom].filter(b => b.id !== box.id);
+                saveToFirebase();
+                renderRoom();
+              }
+            };
+            bDiv.appendChild(delBtn);
+
+            const handle = document.createElement('div');
+            handle.className = 'resize-handle';
+            handle.onpointerdown = (e) => {
+              e.stopPropagation();
+              startResizeBox(box.id, e);
+            };
+            wrapper.appendChild(handle);
+          }
+
+          wrapper.appendChild(bDiv);
+          canvas.appendChild(wrapper);
+
+          if (isEditMode) {
+            wrapper.onpointerdown = (e) => {
+              if (e.target.classList.contains('resize-handle') || e.target.classList.contains('edit-sub-btn')) return;
+              startDragBox(box.id, e);
+            };
+          }
+        });
+      }
+
+      if (appData.customTexts[activeRoom]) {
+        appData.customTexts[activeRoom].forEach((txt) => {
+          const wrapper = document.createElement('div');
+          wrapper.className = 'draggable-wrapper';
+          wrapper.style.left = txt.x + 'px';
+          wrapper.style.top = txt.y + 'px';
+          wrapper.style.zIndex = '3';
+
+          const tDiv = document.createElement('div');
+          tDiv.className = 'custom-text-box';
+          tDiv.textContent = txt.text;
+
+          if (isEditMode) {
+            tDiv.onclick = (e) => {
+              e.stopPropagation();
+              if (confirm(`Text "${txt.text}" löschen?`)) {
+                saveStateForUndo();
+                appData.customTexts[activeRoom] = appData.customTexts[activeRoom].filter(t => t.id !== txt.id);
+                saveToFirebase();
+                renderRoom();
+              }
+            };
+          }
+
+          wrapper.appendChild(tDiv);
+          canvas.appendChild(wrapper);
+
+          if (isEditMode) {
+            wrapper.onpointerdown = (e) => startDragText(txt.id, e);
+          }
+        });
+      }
+
+      const roomTables = getActiveRoomTables(activeRoom);
+
+      let frei = 0, belegt = 0, dreckig = 0;
+      const defMap = getDefMapForRoom(activeRoom);
+
+      roomTables.forEach(tischId => {
+        let pos = (appData.tischPositionen[activeRoom] && appData.tischPositionen[activeRoom][tischId]) || defMap[tischId] || { x: 100, y: 100 };
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'draggable-wrapper';
+        wrapper.style.left = pos.x + 'px';
+        wrapper.style.top = pos.y + 'px';
+        wrapper.style.zIndex = highlightedTableId === tischId ? '50' : '5';
+
+        const box = document.createElement('div');
+        box.className = 'tisch-box';
+
+        const tDiv = document.createElement('div');
+        tDiv.className = 'tisch';
+        if (highlightedTableId === tischId) tDiv.classList.add('highlight-found');
+
+        let status = (appData.tischStatus && appData.tischStatus[tischId]) || 'frei';
+        if (status === 'belegt') {
+          tDiv.classList.add('belegt');
+          belegt++;
+        } else if (status === 'dreckig') {
+          tDiv.classList.add('dreckig');
+          dreckig++;
+        } else {
+          frei++;
+        }
+
+        let displayName = tischId;
+        let isMerged = (appData.zusammengeführteTische && appData.zusammengeführteTische[tischId] && appData.zusammengeführteTische[tischId].length > 0);
+        if (isMerged) {
+          let allMerged = [tischId, ...appData.zusammengeführteTische[tischId]];
+          displayName = allMerged.join(' + ');
+        }
+
+        const totalSeats = getTableSeats(tischId);
+        tDiv.innerHTML = `<span>${displayName}</span><span class="tisch-seats-badge">👥 ${totalSeats}</span>`;
+
+        if (isMergingMode && mergeFirstTable === tischId) {
+          tDiv.classList.add('merge-selecting');
+        }
+
+        tDiv.onclick = () => {
+          if (isEditMode) {
+            if (isMergingMode) {
+              if (!mergeFirstTable) {
+                mergeFirstTable = tischId;
+                renderRoom();
+              } else if (mergeFirstTable !== tischId) {
+                saveStateForUndo();
+                if (!appData.zusammengeführteTische) appData.zusammengeführteTische = {};
+                if (!appData.zusammengeführteTische[mergeFirstTable]) appData.zusammengeführteTische[mergeFirstTable] = [];
+
+                appData.zusammengeführteTische[mergeFirstTable].push(tischId);
+
+                if (defaultTablesConfig[activeRoom]?.includes(tischId)) {
+                  if (!appData.deletedBaseTische) appData.deletedBaseTische = [];
+                  appData.deletedBaseTische.push(tischId);
+                } else if (appData.customTische[activeRoom]) {
+                  appData.customTische[activeRoom] = appData.customTische[activeRoom].filter(id => id !== tischId);
+                }
+                delete appData.zusammengeführteTische[tischId];
+
+                const targetId = mergeFirstTable;
+                isMergingMode = false;
+                mergeFirstTable = null;
+                document.getElementById('merge-tables-btn').classList.remove('btn-active');
+                if (appData.customMergedSeats) delete appData.customMergedSeats[targetId];
+
+                saveToFirebase();
+                renderRoom();
+                openSeatsModal(targetId);
+              }
+            }
+            return;
+          }
+
+          highlightedTableId = null;
+          if (status === 'frei') status = 'belegt';
+          else if (status === 'belegt') status = 'dreckig';
+          else status = 'frei';
+
+          if (!appData.tischStatus) appData.tischStatus = {};
+          appData.tischStatus[tischId] = status;
+          saveToFirebase();
+          renderRoom();
+        };
+
+        box.appendChild(tDiv);
+
+        const seatsBtn = document.createElement('div');
+        seatsBtn.className = 'edit-sub-btn edit-sub-btn-seats';
+        seatsBtn.textContent = `👥 ${totalSeats} Plätze`;
+        seatsBtn.onclick = (e) => openSeatsModal(tischId, e);
+        box.appendChild(seatsBtn);
+
+        const parentSplitId = getSplitParentId(tischId);
+        if (!isMerged && parentSplitId) {
+          const revertSplitBtn = document.createElement('div');
+          revertSplitBtn.className = 'edit-sub-btn edit-sub-btn-revert';
+          revertSplitBtn.textContent = `↩️ Zurück zu ${parentSplitId}`;
+          revertSplitBtn.onclick = (e) => {
+            e.stopPropagation();
+            revertSplitToParent(tischId, parentSplitId);
+          };
+          box.appendChild(revertSplitBtn);
+        }
+
+        const subBtn = document.createElement('div');
+        subBtn.className = 'edit-sub-btn';
+
+        if (isMerged) {
+          subBtn.textContent = '🔓 Trennen';
+          subBtn.onclick = (e) => {
+            e.stopPropagation();
+            saveStateForUndo();
+            let tablesToRestore = appData.zusammengeführteTische[tischId] || [];
+            delete appData.zusammengeführteTische[tischId];
+            if (appData.customMergedSeats) delete appData.customMergedSeats[tischId];
+
+            tablesToRestore.forEach((rawOrigId) => {
+              const origId = rawOrigId.toString().trim();
+              appData.deletedBaseTische = (appData.deletedBaseTische || []).filter(id => id !== origId);
+
+              let homeRoom = activeRoom;
+              Object.keys(defaultTablesConfig).forEach(rKey => {
+                if (defaultTablesConfig[rKey].includes(origId)) homeRoom = rKey;
+              });
+
+              const isBase = defaultTablesConfig[homeRoom]?.includes(origId);
+              if (!isBase) {
+                if (!appData.customTische[homeRoom]) appData.customTische[homeRoom] = [];
+                if (!appData.customTische[homeRoom].includes(origId)) appData.customTische[homeRoom].push(origId);
+              }
+
+              const targetDefMap = getDefMapForRoom(homeRoom);
+              if (!appData.tischPositionen[homeRoom]) appData.tischPositionen[homeRoom] = {};
+              if (!appData.tischPositionen[homeRoom][origId]) {
+                appData.tischPositionen[homeRoom][origId] = targetDefMap[origId] || { x: 100, y: 100 };
+              }
+            });
+
+            saveToFirebase();
+            renderRoom();
+          };
+        } else {
+          subBtn.textContent = '✂️ Splitten';
+          subBtn.onclick = (e) => {
+            e.stopPropagation();
+            let suggestedNum = "10" + tischId;
+            let newTableName = prompt(`Neuen Tisch abspalten von Tisch ${tischId}.
+Gewünschte Nummer eingeben (z.B. 10${tischId}, 20${tischId}):`, suggestedNum);
+
+            if (!newTableName || !newTableName.trim()) return;
+            newTableName = newTableName.trim();
+
+            const existing = getAllExistingTables();
+            if (existing.has(newTableName)) {
+              alert(`Ein Tisch mit der Nummer "${newTableName}" existiert bereits!`);
+              return;
+            }
+
+            let currentSeats = getTableSeats(tischId);
+            let defaultNewSeats = currentSeats === 4 ? 2 : Math.max(1, Math.floor(currentSeats / 2));
+
+            let newSeatsInput = prompt(
+              `Splitten von Tisch ${tischId} (Standard 2 - 2 bei 4er-Tisch):
+Wie viele Plätze soll der NEUE Tisch ${newTableName} bekommen?`,
+              String(defaultNewSeats)
+            );
+            if (newSeatsInput === null) return;
+            let newSeats = parseInt(newSeatsInput, 10);
+            if (!newSeats || newSeats < 1) newSeats = 2;
+
+            let suggestedOrigSeats = (currentSeats === 4 && newSeats === 2)
+              ? 2
+              : Math.max(1, currentSeats - newSeats);
+
+            let origSeatsInput = prompt(
+              `Wie viele Plätze soll der URSPRUNGSTISCH ${tischId} behalten? (Manuell änderbar)`,
+              String(suggestedOrigSeats)
+            );
+            if (origSeatsInput === null) return;
+            let origSeats = parseInt(origSeatsInput, 10);
+            if (!origSeats || origSeats < 1) origSeats = 2;
+
+            saveStateForUndo();
+
+            if (!appData.customTische[activeRoom]) appData.customTische[activeRoom] = [];
+            appData.customTische[activeRoom].push(newTableName);
+
+            if (!appData.gespalteneTische) appData.gespalteneTische = {};
+            appData.gespalteneTische[newTableName] = tischId;
+
+            if (!appData.tischPositionen[activeRoom]) appData.tischPositionen[activeRoom] = {};
+            let basePos = appData.tischPositionen[activeRoom][tischId] || defMap[tischId] || { x: 100, y: 100 };
+            appData.tischPositionen[activeRoom][newTableName] = { x: basePos.x + 100, y: basePos.y };
+
+            if (!appData.tischPlaetze) appData.tischPlaetze = {};
+            appData.tischPlaetze[tischId] = origSeats;
+            appData.tischPlaetze[newTableName] = newSeats;
+
+            saveToFirebase();
+            renderRoom();
+          };
+        }
+        box.appendChild(subBtn);
+
+        const delBtn = document.createElement('div');
+        delBtn.className = 'edit-sub-btn edit-sub-btn-danger';
+        delBtn.textContent = '🗑️ Löschen';
+        delBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (confirm(`Tisch ${displayName} wirklich löschen?`)) {
+            saveStateForUndo();
+            if (isMerged) {
+              let tablesToDelete = appData.zusammengeführteTische[tischId];
+              delete appData.zusammengeführteTische[tischId];
+              if (appData.customMergedSeats) delete appData.customMergedSeats[tischId];
+              tablesToDelete.forEach(origId => {
+                if (defaultTablesConfig[activeRoom]?.includes(origId)) {
+                  if (!appData.deletedBaseTische) appData.deletedBaseTische = [];
+                  appData.deletedBaseTische.push(origId);
+                } else if (appData.customTische[activeRoom]) {
+                  appData.customTische[activeRoom] = appData.customTische[activeRoom].filter(id => id !== origId);
+                }
+              });
+            } else {
+              if (defaultTablesConfig[activeRoom]?.includes(tischId)) {
+                if (!appData.deletedBaseTische) appData.deletedBaseTische = [];
+                appData.deletedBaseTische.push(tischId);
+              } else if (appData.customTische[activeRoom]) {
+                appData.customTische[activeRoom] = appData.customTische[activeRoom].filter(id => id !== tischId);
+              }
+            }
+            saveToFirebase();
+            renderRoom();
+          }
+        };
+        box.appendChild(delBtn);
+
+        wrapper.appendChild(box);
+        canvas.appendChild(wrapper);
+
+        if (isEditMode) {
+          wrapper.onpointerdown = (e) => {
+            if (e.target.classList.contains('edit-sub-btn')) return;
+            startDragTable(tischId, e);
+          };
+        }
+      });
+
+      document.getElementById('cnt-frei').textContent = frei;
+      document.getElementById('cnt-belegt').textContent = belegt;
+      document.getElementById('cnt-dreckig').textContent = dreckig;
+      applyZoom();
+    }
+
+    function startDragTable(tischId, e) {
+      e.stopPropagation();
+      saveStateForUndo();
+      isDraggingTable = true;
+
+      const defMap = getDefMapForRoom(activeRoom);
+      let pos = (appData.tischPositionen[activeRoom] && appData.tischPositionen[activeRoom][tischId])
+                || defMap[tischId]
+                || { x: 100, y: 100 };
+
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origX = pos.x;
+      const origY = pos.y;
+      let latestPos = { x: origX, y: origY };
+
+      function onPointerMove(ev) {
+        const dx = (ev.clientX - startX) / currentZoom;
+        const dy = (ev.clientY - startY) / currentZoom;
+        latestPos = { x: Math.round(origX + dx), y: Math.round(origY + dy) };
+        if (!appData.tischPositionen[activeRoom]) appData.tischPositionen[activeRoom] = {};
+        appData.tischPositionen[activeRoom][tischId] = { ...latestPos };
+        syncTablePositionInStandard(activeRoom, tischId, latestPos);
+        renderRoom();
+      }
+
+      function onPointerUp() {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        isDraggingTable = false;
+        saveToFirebase();
+      }
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+    }
+
+    function startDragBox(boxId, e) {
+      e.stopPropagation();
+      saveStateForUndo();
+      const box = appData.customBoxes[activeRoom].find(b => b.id === boxId);
+      if (!box) return;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origX = box.x;
+      const origY = box.y;
+
+      function onPointerMove(ev) {
+        const dx = (ev.clientX - startX) / currentZoom;
+        const dy = (ev.clientY - startY) / currentZoom;
+        box.x = Math.round(origX + dx);
+        box.y = Math.round(origY + dy);
+        renderRoom();
+      }
+
+      function onPointerUp() {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        saveToFirebase();
+      }
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+    }
+
+    function startResizeBox(boxId, e) {
+      e.stopPropagation();
+      saveStateForUndo();
+      const box = appData.customBoxes[activeRoom].find(b => b.id === boxId);
+      if (!box) return;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origW = box.w;
+      const origH = box.h;
+
+      function onPointerMove(ev) {
+        const dx = (ev.clientX - startX) / currentZoom;
+        const dy = (ev.clientY - startY) / currentZoom;
+        box.w = Math.max(60, Math.round(origW + dx));
+        box.h = Math.max(40, Math.round(origH + dy));
+        renderRoom();
+      }
+
+      function onPointerUp() {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        saveToFirebase();
+      }
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+    }
+
+    function startDragText(txtId, e) {
+      e.stopPropagation();
+      saveStateForUndo();
+      const txt = appData.customTexts[activeRoom].find(t => t.id === txtId);
+      if (!txt) return;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origX = txt.x;
+      const origY = txt.y;
+
+      function onPointerMove(ev) {
+        const dx = (ev.clientX - startX) / currentZoom;
+        const dy = (ev.clientY - startY) / currentZoom;
+        txt.x = Math.round(origX + dx);
+        txt.y = Math.round(origY + dy);
+        renderRoom();
+      }
+
+      function onPointerUp() {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        saveToFirebase();
+      }
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+    }
+
+    const viewport = document.getElementById('viewport');
+    let activeTouches = new Map();
+    let initialPinchDistance = null;
+    let initialZoom = currentZoom;
+
+    viewport.addEventListener('pointerdown', (e) => {
+      activeTouches.set(e.pointerId, e);
+    });
+
+    viewport.addEventListener('pointermove', (e) => {
+      if (!activeTouches.has(e.pointerId)) return;
+      activeTouches.set(e.pointerId, e);
+
+      if (activeTouches.size === 2) {
+        const touches = Array.from(activeTouches.values());
+        const dist = Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+
+        if (!initialPinchDistance) {
+          initialPinchDistance = dist;
+          initialZoom = currentZoom;
+        } else {
+          const factor = dist / initialPinchDistance;
+          currentZoom = Math.min(Math.max(0.3, initialZoom * factor), 2.5);
+          applyZoom();
+        }
+      }
+    });
+
+    function endTouch(e) {
+      activeTouches.delete(e.pointerId);
+      if (activeTouches.size < 2) {
+        initialPinchDistance = null;
+      }
+    }
+
+    viewport.addEventListener('pointerup', endTouch);
+    viewport.addEventListener('pointercancel', endTouch);
+
+    renderRoom();
+  </script>
+</body>
+</html>
