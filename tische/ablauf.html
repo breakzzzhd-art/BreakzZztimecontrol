@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Zeitablauf & Tische freigeben (30 Min.)</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --card-bg: #1e293b;
+      --card-soft: #0f172a;
+      --border: #334155;
+      --grün: #22c55e;
+      --rot: #ef4444;
+      --gelb: #f59e0b;
+      --blau: #3b82f6;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-dark);
+      color: #fff;
+      margin: 0;
+      padding: 14px;
+    }
+
+    .top-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .title-wrap h1 { margin: 0; font-size: 20px; }
+    .title-wrap p { margin: 3px 0 0 0; font-size: 12px; color: var(--text-muted); }
+
+    .nav-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .nav-btn {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: #334155;
+      color: #fff;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+    }
+    .nav-btn.primary { background: var(--blau); }
+
+    .filter-bar {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .filter-controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .filter-controls input[type="date"],
+    .filter-controls input[type="time"] {
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid #475569;
+      background: var(--card-soft);
+      color: #fff;
+      font-size: 12px;
+    }
+
+    .section {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .section h2 {
+      margin: 0 0 10px 0;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .row-card {
+      background: var(--card-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .row-card.soon {
+      border-color: var(--gelb);
+      background: rgba(245, 158, 11, 0.1);
+    }
+    .row-card.overdue {
+      border-color: var(--rot);
+      background: rgba(239, 68, 68, 0.1);
+    }
+
+    .row-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .row-title {
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .pill.soon { background: var(--gelb); color: #0f172a; }
+    .pill.overdue { background: var(--rot); color: #fff; }
+    .pill.later { background: #334155; color: #cbd5e1; }
+
+    .row-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .btn-action {
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: none;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: #334155;
+      text-decoration: none;
+    }
+    .btn-free {
+      background: var(--grün);
+      color: #052e16;
+    }
+    .empty {
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 14px;
+      text-align: center;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="top-header">
+    <div class="title-wrap">
+      <h1>⏳ 30-Minuten-Ablauf & Tischfreigabe</h1>
+      <p>Zeigt anwesende („Da“-)Gruppen, deren Zeitlimit in den nächsten 30 Minuten endet</p>
+    </div>
+    <div class="nav-group">
+      <a href="planung.html" class="nav-btn primary">⚡ Planung</a>
+      <a href="index.html" class="nav-btn">🗺️ Tisch-Übersicht</a>
+      <a href="kombinationen.html" class="nav-btn">🧩 Kombinationen</a>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <div>
+      <strong>Aktuelle Referenzzeit:</strong> <span id="clockDisplay">--:--</span>
+    </div>
+    <div class="filter-controls">
+      <label for="filterDate">Datum:</label>
+      <input type="date" id="filterDate">
+
+      <label>
+        <input type="checkbox" id="useCustomTime" onchange="renderAll()"> Eigene Zeit testen:
+      </label>
+      <input type="time" id="customTimeInput" value="19:30" onchange="renderAll()">
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>
+      <span>⚠️ In den nächsten 30 Minuten fällig</span>
+      <span id="soonCount" style="font-size:12px; color:#fbbf24;">0</span>
+    </h2>
+    <div class="list" id="soonList"></div>
+  </div>
+
+  <div class="section">
+    <h2>
+      <span>⏰ Zeit bereits abgelaufen</span>
+      <span id="overdueCount" style="font-size:12px; color:#fca5a5;">0</span>
+    </h2>
+    <div class="list" id="overdueList"></div>
+  </div>
+
+  <div class="section">
+    <h2>
+      <span>🕒 Später fällig (über 30 Min.)</span>
+      <span id="laterCount" style="font-size:12px; color:#94a3b8;">0</span>
+    </h2>
+    <div class="list" id="laterList"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVHEdktW_PEbZ3xTIRyGAKuZoAfqfe4Cs",
+      authDomain: "tische.firebaseapp.com",
+      databaseURL: "https://tische-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "tische",
+      storageBucket: "tische.firebasestorage.app",
+      messagingSenderId: "627528184818",
+      appId: "1:627528184818:web:c8053a3966bde0120bb16b",
+      measurementId: "G-PE0LSQGJB7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const planRef = ref(db, 'restaurant/planningData');
+
+    const dateInput = document.getElementById('filterDate');
+    const todayStr = new Date().toISOString().split('T')[0];
+    dateInput.value = todayStr;
+
+    let planState = {
+      minPax: 6,
+      entries: []
+    };
+
+    function minutesToTime(totalMins) {
+      const wrapped = ((totalMins % 1440) + 1440) % 1440;
+      const h = String(Math.floor(wrapped / 60)).padStart(2, '0');
+      const m = String(wrapped % 60).padStart(2, '0');
+      return `${h}:${m}`;
+    }
+
+    function getReferenceMinutes() {
+      const useCustom = document.getElementById('useCustomTime').checked;
+      if (useCustom) {
+        const val = document.getElementById('customTimeInput').value || '19:30';
+        const [h, m] = val.split(':').map(Number);
+        return (h || 0) * 60 + (m || 0);
+      }
+      const now = new Date();
+      return now.getHours() * 60 + now.getMinutes();
+    }
+
+    function parseTables(entry) {
+      if (Array.isArray(entry.tables) && entry.tables.length > 0) return entry.tables;
+      return (entry.tablesRaw || '').split(/[+,;\s]+/).map(t => t.trim()).filter(Boolean);
+    }
+
+    window.releaseEntryTables = async function(entryId) {
+      const entry = (planState.entries || []).find(e => e.id === entryId);
+      if (!entry) return;
+
+      planState.entries = (planState.entries || []).filter(e => e.id !== entryId);
+      await set(planRef, planState);
+
+      const tables = parseTables(entry);
+      if (tables.length > 0) {
+        const updatesObj = {};
+        tables.forEach(tId => {
+          updatesObj[`restaurant/layoutData/tischStatus/${tId}`] = 'frei';
+        });
+        try {
+          await update(ref(db), updatesObj);
+        } catch (err) {
+          console.error('Fehler beim Freigeben der Tische:', err);
+        }
+      }
+
+      renderAll();
+    };
+
+    function renderCard(entry, statusType, diffMins) {
+      const endTimeStr = minutesToTime(entry.endMins);
+      let badgeHtml = '';
+      if (statusType === 'soon') {
+        badgeHtml = `<span class="pill soon">Noch ${Math.max(1, diffMins)} Min. (bis ${endTimeStr})</span>`;
+      } else if (statusType === 'overdue') {
+        badgeHtml = `<span class="pill overdue">${Math.abs(diffMins)} Min. über Zeit (seit ${endTimeStr})</span>`;
+      } else {
+        badgeHtml = `<span class="pill later">In ${diffMins} Min. (bis ${endTimeStr})</span>`;
+      }
+
+      const firstTable = parseTables(entry)[0] || '';
+      const mapLink = entry.room
+        ? `index.html?room=${encodeURIComponent(entry.room)}&table=${encodeURIComponent(firstTable)}`
+        : (firstTable ? `index.html?table=${encodeURIComponent(firstTable)}` : 'index.html');
+
+      return `
+        <div class="row-card ${statusType}">
+          <div class="row-info">
+            <div class="row-title">
+              <span>Tisch ${entry.tablesRaw}</span>
+              <span>• ${entry.pax} Pers.</span>
+              ${badgeHtml}
+            </div>
+            <div class="row-sub">
+              Start: ${entry.time} Uhr • Ende: ${endTimeStr} Uhr${entry.note ? ' • 📝 ' + entry.note : ''}
+            </div>
+          </div>
+          <div class="row-actions">
+            <a href="${mapLink}" class="btn-action">🗺️ Plan</a>
+            <button type="button" class="btn-action btn-free" onclick="releaseEntryTables('${entry.id}')">🟢 Tisch frei setzen</button>
+          </div>
+        </div>
+      `;
+    }
+
+    window.renderAll = function() {
+      const refMins = getReferenceMinutes();
+      document.getElementById('clockDisplay').textContent = minutesToTime(refMins) + ' Uhr';
+
+      const selectedDate = dateInput.value || todayStr;
+
+      const seatedEntries = (planState.entries || [])
+        .filter(e => e.date === selectedDate && Boolean(e.done))
+        .sort((a, b) => a.endMins - b.endMins);
+
+      const soon = [];
+      const overdue = [];
+      const later = [];
+
+      seatedEntries.forEach(entry => {
+        const diff = entry.endMins - refMins;
+        if (diff < 0) {
+          overdue.push({ entry, diff });
+        } else if (diff <= 30) {
+          soon.push({ entry, diff });
+        } else {
+          later.push({ entry, diff });
+        }
+      });
+
+      document.getElementById('soonCount').textContent = soon.length;
+      document.getElementById('overdueCount').textContent = overdue.length;
+      document.getElementById('laterCount').textContent = later.length;
+
+      document.getElementById('soonList').innerHTML = soon.length
+        ? soon.map(x => renderCard(x.entry, 'soon', x.diff)).join('')
+        : '<div class="empty">Aktuell laufen bei keiner „Da“-Gruppe in den nächsten 30 Minuten die Tischzeiten ab.</div>';
+
+      document.getElementById('overdueList').innerHTML = overdue.length
+        ? overdue.map(x => renderCard(x.entry, 'overdue', x.diff)).join('')
+        : '<div class="empty">Keine überzogenen Tischzeiten.</div>';
+
+      document.getElementById('laterList').innerHTML = later.length
+        ? later.map(x => renderCard(x.entry, 'later', x.diff)).join('')
+        : '<div class="empty">Keine weiteren „Da“-Gruppen mit mehr als 30 Min. Restzeit.</div>';
+    };
+
+    dateInput.addEventListener('change', renderAll);
+
+    onValue(planRef, (snap) => {
+      const val = snap.val();
+      if (val) {
+        planState.minPax = val.minPax || 6;
+        planState.entries = Array.isArray(val.entries) ? val.entries : [];
+      }
+      renderAll();
+    });
+
+    setInterval(renderAll, 30000);
+    renderAll();
+  </script>
+</body>
+</html>
