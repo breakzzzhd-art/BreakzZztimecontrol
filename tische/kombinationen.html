@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tisch-Kombinationen verwalten</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --card-bg: #1e293b;
+      --grün: #22c55e;
+      --rot: #ef4444;
+      --gelb: #f59e0b;
+      --blau: #3b82f6;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-dark);
+      color: #fff;
+      margin: 0;
+      padding: 16px;
+    }
+    .container { max-width: 1100px; margin: 0 auto; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .title { font-size: 20px; font-weight: bold; }
+    .subtitle { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+
+    .btn {
+      padding: 9px 14px;
+      border: none;
+      border-radius: 8px;
+      background: #334155;
+      color: #fff;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { filter: brightness(1.1); }
+    .btn-primary { background: var(--blau); }
+    .btn-success { background: var(--grün); color: #052e16; }
+    .btn-danger { background: #7f1d1d; color: #fca5a5; }
+    .btn-small { padding: 6px 10px; font-size: 12px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .panel h2 {
+      margin: 0 0 12px 0;
+      font-size: 15px;
+      color: #e2e8f0;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 4px;
+      margin-top: 10px;
+    }
+    label:first-of-type { margin-top: 0; }
+    input, select {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 13px;
+    }
+    .hint {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+    .preview-box {
+      background: #0f172a;
+      border: 1px dashed #475569;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-top: 10px;
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      align-items: flex-end;
+    }
+    .filter-group { flex: 1; min-width: 140px; }
+    .quick-presets {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .chip {
+      padding: 5px 10px;
+      border-radius: 16px;
+      background: #0f172a;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--blau);
+      border-color: var(--blau);
+      color: #fff;
+    }
+
+    .combo-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .combo-card {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .combo-card.status-ready { border-left: 4px solid var(--grün); }
+    .combo-card.status-dirty { border-left: 4px solid var(--gelb); background: rgba(245, 158, 11, 0.06); }
+    .combo-card.status-blocked { border-left: 4px solid var(--rot); opacity: 0.78; }
+    .combo-card.status-active { border-left: 4px solid var(--blau); background: rgba(59, 130, 246, 0.08); }
+
+    .combo-main { display: flex; flex-direction: column; gap: 4px; }
+    .combo-header-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .combo-tables { font-size: 16px; font-weight: bold; color: #fff; }
+    .badge-seats {
+      background: #1e293b;
+      border: 1px solid #475569;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: bold;
+      color: #93c5fd;
+    }
+    .badge-room {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .combo-note {
+      font-size: 12px;
+      color: #cbd5e1;
+      font-style: italic;
+    }
+
+    .status-line { font-size: 12px; font-weight: 600; margin-top: 2px; }
+    .text-green { color: var(--grün); }
+    .text-yellow { color: #fbbf24; }
+    .text-red { color: #f87171; }
+    .text-blue { color: #60a5fa; }
+
+    .table-pills {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .t-pill {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+      background: #1e293b;
+      color: #cbd5e1;
+    }
+    .t-pill.frei { border: 1px solid var(--grün); color: #86efac; }
+    .t-pill.dreckig { border: 1px solid var(--gelb); color: #fde68a; }
+    .t-pill.belegt { border: 1px solid var(--rot); color: #fca5a5; }
+    .t-pill.merged { border: 1px solid var(--blau); color: #93c5fd; }
+    button.t-pill.merged {
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 0.12s ease, background-color 0.15s ease, filter 0.15s ease;
+    }
+    button.t-pill.merged:hover {
+      background: rgba(59, 130, 246, 0.22);
+      filter: brightness(1.15);
+      transform: translateY(-1px);
+    }
+
+    .combo-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .section-divider {
+      margin: 18px 0 10px 0;
+      font-size: 13px;
+      font-weight: bold;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <div class="title">🧩 Tisch-Kombinationen & Gruppen-Suche</div>
+        <div class="subtitle">Kombis für 10, 20, 25 oder 30+ Personen verwalten, Live-Status prüfen & direkt kombinieren</div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="index.html" class="btn btn-primary">🗺️ Grundriss</a>
+        <a href="planung.html" class="btn">⚡ Planung</a>
+        <a href="ablauf.html" class="btn">⏳ Ablauf</a>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <h2 id="formTitle">➕ Neue Kombination anlegen</h2>
+        <input type="hidden" id="editComboId" value="">
+
+        <label for="comboRoom">Raum</label>
+        <select id="comboRoom" onchange="updateFormPreview()">
+          <option value="hr-vorne">Hauptraum Vorne</option>
+          <option value="hr-oben">Hauptraum Oben</option>
+          <option value="saal1-2" selected>Saal 1, 2 & Büros</option>
+          <option value="saal3-oben">Saal 3 Oben</option>
+          <option value="saal3-unten">Saal 3 Unten</option>
+          <option value="saal3-buehne">Saal 3 Bühne</option>
+        </select>
+
+        <label for="comboMain">Haupttisch-Nummer</label>
+        <input type="text" id="comboMain" placeholder="z.B. 65" oninput="updateFormPreview()">
+
+        <label for="comboAdd">Zusatz-Tische (durch Komma trennen)</label>
+        <input type="text" id="comboAdd" placeholder="z.B. 66 oder 66, 67, 68" oninput="updateFormPreview()">
+        <div class="hint">Beliebig viele Tische für lange Tafeln (10, 20, 25, 30+ Personen).</div>
+
+        <label for="comboSeats">Gesamt-Personenzahl (inkl. Stühle vor Kopf)</label>
+        <input type="number" id="comboSeats" min="2" max="100" value="10" oninput="updateFormPreview()">
+
+        <label for="comboNote">Optionaler Hinweis / Bezeichnung</label>
+        <input type="text" id="comboNote" placeholder="z.B. Lange Tafel Fensterseite">
+
+        <div class="preview-box" id="formPreview">
+          Vorschau: Bitte Haupttisch und Zusatz-Tische eingeben.
+        </div>
+
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button class="btn btn-primary" style="flex:1; justify-content:center;" type="button" onclick="saveComboForm()">💾 Speichern</button>
+          <button class="btn" id="cancelEditBtn" style="display:none;" type="button" onclick="resetComboForm()">Abbrechen</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>🔍 Mögliche Tische & Kombinationen finden</h2>
+
+        <div class="quick-presets">
+          <span style="font-size:12px; color:#94a3b8; align-self:center;">Schnellwahl:</span>
+          <button class="chip active" type="button" onclick="setGuestFilter(0, this)">Alle anzeigen</button>
+          <button class="chip" type="button" onclick="setGuestFilter(10, this)">ab 10 Pers.</button>
+          <button class="chip" type="button" onclick="setGuestFilter(15, this)">ab 15 Pers.</button>
+          <button class="chip" type="button" onclick="setGuestFilter(20, this)">ab 20 Pers.</button>
+          <button class="chip" type="button" onclick="setGuestFilter(25, this)">ab 25 Pers.</button>
+          <button class="chip" type="button" onclick="setGuestFilter(30, this)">ab 30 Pers.</button>
+        </div>
+
+        <div class="filter-bar">
+          <div class="filter-group">
+            <label for="searchGuests">Benötigte Personen (min.)</label>
+            <input type="number" id="searchGuests" min="0" max="100" value="0" placeholder="0 = alle" oninput="renderCombosPage()">
+          </div>
+          <div class="filter-group">
+            <label for="filterRoom">Raum filtern</label>
+            <select id="filterRoom" onchange="renderCombosPage()">
+              <option value="all">Alle Räume</option>
+              <option value="hr-vorne">Hauptraum Vorne</option>
+              <option value="hr-oben">Hauptraum Oben</option>
+              <option value="saal1-2">Saal 1, 2 & Büros</option>
+              <option value="saal3-oben">Saal 3 Oben</option>
+              <option value="saal3-unten">Saal 3 Unten</option>
+              <option value="saal3-buehne">Saal 3 Bühne</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filterStatus">Verfügbarkeit</label>
+            <select id="filterStatus" onchange="renderCombosPage()">
+              <option value="all">Alle Status</option>
+              <option value="usable">Nur nutzbare (frei / dreckig)</option>
+              <option value="ready">Nur sofort freie</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="resultsContainer"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVHEdktW_PEbZ3xTIRyGAKuZoAfqfe4Cs",
+      authDomain: "tische.firebaseapp.com",
+      databaseURL: "https://tische-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "tische",
+      storageBucket: "tische.firebasestorage.app",
+      messagingSenderId: "627528184818",
+      appId: "1:627528184818:web:c8053a3966bde0120bb16b",
+      measurementId: "G-PE0LSQGJB7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const roomNames = {
+      'hr-vorne': 'Hauptraum Vorne',
+      'hr-oben': 'Hauptraum Oben',
+      'saal1-2': 'Saal 1, 2 & Büros',
+      'saal3-oben': 'Saal 3 Oben',
+      'saal3-unten': 'Saal 3 Unten',
+      'saal3-buehne': 'Saal 3 Bühne'
+    };
+
+    const defaultTablesConfig = {
+      'hr-vorne': ['1', '1001', '2', '3', '4', '5', '6', '7', '12', '1012', '2012', '13', '1013', '17', '1017', '18'],
+      'hr-oben': ['47', '48', '49', '50', '51', '46', '45', '44', '43', '42', '41', '40', '39', '30', '31', '32', '33', '34', '35', '38', '37', '36', '1037', '1038', '1048', '1049', '54', '53', '1052'],
+      'saal1-2': ['66', '67', '68', '65', '64', '63', '2062', '1062', '62', '4061', '2061', '61', '5061', '3061', '1061', '88', '89', '90', '82', '81', '80', '1082', '1081', '1080', '74', '73', '72', '70', '71', '91', '86', '87', '92', '83', '85', '84', '1083'],
+      'saal3-oben': ['252', '251', '250', '253', '256', '255', '254', '240', '241', '242', '243', '245', '244', '246'],
+      'saal3-unten': ['207', '1207', '206', '1206', '205', '1205', '204', '1204', '203', '1203', '202', '1202', '201'],
+      'saal3-buehne': ['5226', '3226', '1226', '4226', '2226', '226', '1227', '1228', '1229', '227', '228', '229', '222', '220', '221', '1220', '1221', '1222', '223', '224', '225', '1225']
+    };
+
+    const defaultCombos = [
+      { id: 'def_65_66', mainTable: '65', addTables: ['66'], seats: 10, room: 'saal1-2', note: 'Standard 10er Saal 1' },
+      { id: 'def_1080_1081', mainTable: '1080', addTables: ['1081'], seats: 10, room: 'saal1-2', note: 'Standard 10er Saal 2' }
+    ];
+
+    let appData = {
+      gespalteneTische: {},
+      zusammengeführteTische: {},
+      customTische: {},
+      deletedBaseTische: [],
+      tischPositionen: {},
+      tischStatus: {},
+      tischPlaetze: {},
+      customMergedSeats: {},
+      savedCombos: [],
+      deletedDefaultCombos: [],
+      customBoxes: {},
+      customTexts: {},
+      customLines: {}
+    };
+
+    const dbRef = ref(db, 'restaurant/layoutData');
+    onValue(dbRef, (snapshot) => {
+      const data = snapshot.val();
+      if (data) {
+        appData = {
+          gespalteneTische: data.gespalteneTische || {},
+          zusammengeführteTische: data.zusammengeführteTische || {},
+          customTische: data.customTische || {},
+          deletedBaseTische: data.deletedBaseTische || [],
+          tischPositionen: data.tischPositionen || {},
+          tischStatus: data.tischStatus || {},
+          tischPlaetze: data.tischPlaetze || {},
+          customMergedSeats: data.customMergedSeats || {},
+          savedCombos: data.savedCombos || [],
+          deletedDefaultCombos: data.deletedDefaultCombos || [],
+          customBoxes: data.customBoxes || {},
+          customTexts: data.customTexts || {},
+          customLines: data.customLines || {}
+        };
+        updateFormPreview();
+        renderCombosPage();
+      }
+    });
+
+    async function saveToFirebase() {
+      try {
+        await set(dbRef, appData);
+      } catch (e) {
+        console.error("Fehler beim Speichern:", e);
+        alert("Fehler beim Speichern in Firebase!");
+      }
+    }
+
+    function getHiddenMergedSubs() {
+      const hidden = new Set();
+      Object.values(appData.zusammengeführteTische || {}).forEach(subList => {
+        (subList || []).forEach(subId => hidden.add(subId.toString().trim()));
+      });
+      return hidden;
+    }
+
+    function getAllExistingTables() {
+      const existing = new Set();
+      const hiddenSubs = getHiddenMergedSubs();
+      Object.keys(defaultTablesConfig).forEach(roomKey => {
+        (defaultTablesConfig[roomKey] || []).forEach(id => {
+          const clean = id.toString().trim();
+          if (!appData.deletedBaseTische.includes(clean) && !hiddenSubs.has(clean)) existing.add(clean);
+        });
+        (appData.customTische[roomKey] || []).forEach(id => {
+          const clean = id.toString().trim();
+          if (!hiddenSubs.has(clean)) existing.add(clean);
+        });
+      });
+      return existing;
+    }
+
+    function getSingleTableSeats(tischId) {
+      return (appData.tischPlaetze && appData.tischPlaetze[tischId] !== undefined)
+        ? Number(appData.tischPlaetze[tischId])
+        : 4;
+    }
+
+    function getActiveTableSeats(tischId) {
+      let isMerged = (appData.zusammengeführteTische && appData.zusammengeführteTische[tischId]?.length > 0);
+      if (isMerged && appData.customMergedSeats && appData.customMergedSeats[tischId] !== undefined) {
+        return Number(appData.customMergedSeats[tischId]);
+      }
+      let total = getSingleTableSeats(tischId);
+      if (isMerged) {
+        appData.zusammengeführteTische[tischId].forEach(subId => {
+          total += getSingleTableSeats(subId);
+        });
+      }
+      return total;
+    }
+
+    function getAllCombos() {
+      const activeDefaults = defaultCombos.filter(c => !(appData.deletedDefaultCombos || []).includes(c.id));
+      return [...activeDefaults, ...(appData.savedCombos || [])];
+    }
+
+    function resolveRoomForTable(tischId, fallbackRoom) {
+      if (fallbackRoom && roomNames[fallbackRoom]) return fallbackRoom;
+      const cleanId = String(tischId || '').trim();
+      if (!cleanId) return 'saal1-2';
+
+      for (const [rKey, list] of Object.entries(defaultTablesConfig)) {
+        if ((list || []).map(String).includes(cleanId)) return rKey;
+      }
+      for (const [rKey, list] of Object.entries(appData.customTische || {})) {
+        if ((list || []).map(String).includes(cleanId)) return rKey;
+      }
+      for (const [rKey, posMap] of Object.entries(appData.tischPositionen || {})) {
+        if (posMap && posMap[cleanId]) return rKey;
+      }
+      return 'saal1-2';
+    }
+
+    function findActiveTargetTableFor(tischId) {
+      const cleanId = String(tischId || '').trim();
+      const mergedMap = appData.zusammengeführteTische || {};
+
+      if (mergedMap[cleanId] && mergedMap[cleanId].length > 0) {
+        return cleanId;
+      }
+
+      for (const [mainId, subList] of Object.entries(mergedMap)) {
+        if (Array.isArray(subList) && subList.map(id => String(id).trim()).includes(cleanId)) {
+          return String(mainId).trim();
+        }
+      }
+
+      return cleanId;
+    }
+
+    window.jumpToCombinedTable = function(tischId, fallbackRoom) {
+      const targetId = findActiveTargetTableFor(tischId);
+      const room = resolveRoomForTable(targetId, fallbackRoom);
+      window.location.href = `index.html?room=${encodeURIComponent(room)}&table=${encodeURIComponent(targetId)}`;
+    };
+
+    function evaluateCombo(combo) {
+      const mainClean = combo.mainTable.toString().trim();
+      const addCleanList = (combo.addTables || []).map(id => id.toString().trim());
+      const involved = [mainClean, ...addCleanList];
+      const existingTables = getAllExistingTables();
+
+      const currentMergedSub = (appData.zusammengeführteTische?.[mainClean] || []).map(id => id.toString().trim());
+      const isAlreadyActiveExact =
+        currentMergedSub.length === addCleanList.length &&
+        addCleanList.every(id => currentMergedSub.includes(id));
+
+      if (isAlreadyActiveExact) {
+        const st = appData.tischStatus?.[mainClean] || 'frei';
+        return {
+          state: 'already_merged',
+          usable: st !== 'belegt',
+          readyNow: st === 'frei',
+          statusText: st === 'frei'
+            ? '🔵 Bereits im Grundriss kombiniert & frei'
+            : st === 'dreckig'
+              ? `⚠️ Bereits kombiniert, aber Tisch ${mainClean} muss sauber gemacht werden`
+              : '🔴 Bereits kombiniert & aktuell belegt',
+          tableDetails: involved.map(id => ({ id, status: id === mainClean ? st : 'merged' }))
+        };
+      }
+
+      let hasOccupied = false;
+      let hasConflict = false;
+      let dirtyTables = [];
+      let tableDetails = [];
+
+      for (const tId of involved) {
+        if (!existingTables.has(tId) || appData.zusammengeführteTische?.[tId]?.length > 0) {
+          hasConflict = true;
+          tableDetails.push({ id: tId, status: 'merged' });
+          continue;
+        }
+
+        const st = appData.tischStatus?.[tId] || 'frei';
+        tableDetails.push({ id: tId, status: st });
+
+        if (st === 'belegt') {
+          hasOccupied = true;
+        } else if (st === 'dreckig') {
+          dirtyTables.push(tId);
+        }
+      }
+
+      if (hasOccupied) {
+        return {
+          state: 'blocked',
+          usable: false,
+          readyNow: false,
+          statusText: '🔴 Nicht möglich – mindestens ein Tisch ist aktuell belegt',
+          tableDetails
+        };
+      }
+
+      if (hasConflict) {
+        return {
+          state: 'blocked',
+          usable: false,
+          readyNow: false,
+          statusText: '⚠️ Nicht möglich – ein Tisch steckt bereits in einer anderen Kombination',
+          tableDetails
+        };
+      }
+
+      if (dirtyTables.length > 0) {
+        const warn = dirtyTables.length === 1
+          ? `Tisch ${dirtyTables[0]} muss sauber gemacht werden`
+          : `Tische ${dirtyTables.join(', ')} müssen sauber gemacht werden`;
+
+        return {
+          state: 'dirty',
+          usable: true,
+          readyNow: false,
+          statusText: `⚠️ ${warn}`,
+          tableDetails
+        };
+      }
+
+      return {
+        state: 'ready',
+        usable: true,
+        readyNow: true,
+        statusText: '🟢 Alle Tische frei – sofort kombinierbar',
+        tableDetails
+      };
+    }
+
+    window.updateFormPreview = function() {
+      const main = document.getElementById('comboMain').value.trim();
+      const addRaw = document.getElementById('comboAdd').value.trim();
+      const seats = parseInt(document.getElementById('comboSeats').value, 10) || 0;
+      const preview = document.getElementById('formPreview');
+
+      const addList = addRaw.split(',').map(s => s.trim()).filter(s => s && s !== main);
+      if (!main || addList.length === 0) {
+        preview.textContent = 'Vorschau: Bitte Haupttisch und Zusatz-Tische eingeben.';
+        return;
+      }
+
+      const all = [main, ...addList];
+      const baseSum = all.reduce((sum, id) => sum + getSingleTableSeats(id), 0);
+      preview.innerHTML = `
+        <strong>Kombination:</strong> ${all.join(' + ')}<br>
+        <strong>Einzeltisch-Summe:</strong> ${baseSum} Plätze → <strong>Kombi-Kapazität:</strong> ${seats} Personen
+      `;
+    };
+
+    window.saveComboForm = async function() {
+      const editId = document.getElementById('editComboId').value;
+      const room = document.getElementById('comboRoom').value;
+      const mainTable = document.getElementById('comboMain').value.trim();
+      const addRaw = document.getElementById('comboAdd').value.trim();
+      const seats = parseInt(document.getElementById('comboSeats').value, 10);
+      const note = document.getElementById('comboNote').value.trim();
+
+      const addTables = addRaw.split(',').map(s => s.trim()).filter(s => s && s !== mainTable);
+
+      if (!mainTable || addTables.length === 0 || !seats || seats < 1) {
+        alert("Bitte Haupttisch, mindestens einen Zusatz-Tisch und eine gültige Personenzahl angeben.");
+        return;
+      }
+
+      if (!appData.savedCombos) appData.savedCombos = [];
+
+      if (editId) {
+        if (editId.startsWith('def_')) {
+          if (!appData.deletedDefaultCombos) appData.deletedDefaultCombos = [];
+          if (!appData.deletedDefaultCombos.includes(editId)) appData.deletedDefaultCombos.push(editId);
+          appData.savedCombos.push({ id: 'combo_' + Date.now(), room, mainTable, addTables, seats, note });
+        } else {
+          const idx = appData.savedCombos.findIndex(c => c.id === editId);
+          if (idx !== -1) {
+            appData.savedCombos[idx] = { id: editId, room, mainTable, addTables, seats, note };
+          }
+        }
+      } else {
+        appData.savedCombos.push({
+          id: 'combo_' + Date.now(),
+          room,
+          mainTable,
+          addTables,
+          seats,
+          note
+        });
+      }
+
+      await saveToFirebase();
+      resetComboForm();
+      renderCombosPage();
+    };
+
+    window.editCombo = function(comboId) {
+      const combo = getAllCombos().find(c => c.id === comboId);
+      if (!combo) return;
+
+      document.getElementById('formTitle').textContent = '✏️ Kombination bearbeiten';
+      document.getElementById('editComboId').value = combo.id;
+      document.getElementById('comboRoom').value = combo.room;
+      document.getElementById('comboMain').value = combo.mainTable;
+      document.getElementById('comboAdd').value = (combo.addTables || []).join(', ');
+      document.getElementById('comboSeats').value = combo.seats;
+      document.getElementById('comboNote').value = combo.note || '';
+      document.getElementById('cancelEditBtn').style.display = 'inline-flex';
+      updateFormPreview();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.resetComboForm = function() {
+      document.getElementById('formTitle').textContent = '➕ Neue Kombination anlegen';
+      document.getElementById('editComboId').value = '';
+      document.getElementById('comboMain').value = '';
+      document.getElementById('comboAdd').value = '';
+      document.getElementById('comboSeats').value = '10';
+      document.getElementById('comboNote').value = '';
+      document.getElementById('cancelEditBtn').style.display = 'none';
+      updateFormPreview();
+    };
+
+    window.deleteCombo = async function(comboId) {
+      if (!confirm("Diese Kombination wirklich löschen?")) return;
+      if (comboId.startsWith('def_')) {
+        if (!appData.deletedDefaultCombos) appData.deletedDefaultCombos = [];
+        if (!appData.deletedDefaultCombos.includes(comboId)) appData.deletedDefaultCombos.push(comboId);
+      } else {
+        appData.savedCombos = (appData.savedCombos || []).filter(c => c.id !== comboId);
+      }
+      await saveToFirebase();
+      renderCombosPage();
+    };
+
+    window.combineAndOpenPlan = async function(comboId) {
+      const combo = getAllCombos().find(c => c.id === comboId);
+      if (!combo) return;
+
+      const ev = evaluateCombo(combo);
+      if (!ev.usable) {
+        alert("Diese Kombination ist aktuell nicht möglich (ein Tisch ist belegt oder schon anderweitig kombiniert).");
+        return;
+      }
+
+      const mainClean = combo.mainTable.toString().trim();
+
+      if (ev.state !== 'already_merged') {
+        if (!appData.zusammengeführteTische) appData.zusammengeführteTische = {};
+        if (!appData.zusammengeführteTische[mainClean]) appData.zusammengeführteTische[mainClean] = [];
+        if (!appData.deletedBaseTische) appData.deletedBaseTische = [];
+
+        (combo.addTables || []).forEach(rawSubId => {
+          const subId = rawSubId.toString().trim();
+          if (!appData.zusammengeführteTische[mainClean].includes(subId)) {
+            appData.zusammengeführteTische[mainClean].push(subId);
+          }
+
+          const isBaseAnywhere = Object.values(defaultTablesConfig).some(list => list.includes(subId));
+          if (isBaseAnywhere && !appData.deletedBaseTische.includes(subId)) {
+            appData.deletedBaseTische.push(subId);
+          }
+
+          Object.keys(appData.customTische || {}).forEach(rKey => {
+            appData.customTische[rKey] = (appData.customTische[rKey] || []).filter(id => id.toString().trim() !== subId);
+          });
+
+          delete appData.zusammengeführteTische[subId];
+        });
+
+        if (!appData.customMergedSeats) appData.customMergedSeats = {};
+        appData.customMergedSeats[mainClean] = Number(combo.seats);
+
+        await saveToFirebase();
+      }
+
+      window.location.href = `index.html?room=${encodeURIComponent(combo.room)}&table=${encodeURIComponent(mainClean)}`;
+    };
+
+    window.setGuestFilter = function(minGuests, btnEl) {
+      document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      document.getElementById('searchGuests').value = minGuests;
+      renderCombosPage();
+    };
+
+    window.renderCombosPage = function() {
+      const minGuests = parseInt(document.getElementById('searchGuests').value, 10) || 0;
+      const roomFilter = document.getElementById('filterRoom').value;
+      const statusFilter = document.getElementById('filterStatus').value;
+      const container = document.getElementById('resultsContainer');
+
+      let combos = getAllCombos()
+        .filter(c => roomFilter === 'all' || c.room === roomFilter)
+        .filter(c => Number(c.seats) >= minGuests)
+        .map(c => ({ ...c, eval: evaluateCombo(c) }))
+        .filter(c => {
+          if (statusFilter === 'usable') return c.eval.usable;
+          if (statusFilter === 'ready') return c.eval.readyNow;
+          return true;
+        });
+
+      const stateOrder = { ready: 1, already_merged: 2, dirty: 3, blocked: 4 };
+      combos.sort((a, b) => {
+        if (stateOrder[a.eval.state] !== stateOrder[b.eval.state]) {
+          return stateOrder[a.eval.state] - stateOrder[b.eval.state];
+        }
+        return Number(a.seats) - Number(b.seats);
+      });
+
+      let existingLargeTables = [];
+      if (minGuests > 0) {
+        const hiddenSubs = getHiddenMergedSubs();
+        Object.keys(defaultTablesConfig).forEach(rKey => {
+          if (roomFilter !== 'all' && roomFilter !== rKey) return;
+          let rTables = [];
+          (defaultTablesConfig[rKey] || []).forEach(id => {
+            const clean = id.toString().trim();
+            if (!appData.deletedBaseTische.includes(clean) && !hiddenSubs.has(clean)) rTables.push(clean);
+          });
+          (appData.customTische[rKey] || []).forEach(id => {
+            const clean = id.toString().trim();
+            if (!rTables.includes(clean) && !hiddenSubs.has(clean)) rTables.push(clean);
+          });
+
+          rTables.forEach(tId => {
+            const seats = getActiveTableSeats(tId);
+            const st = appData.tischStatus?.[tId] || 'frei';
+            if (seats >= minGuests && st !== 'belegt') {
+              if (statusFilter === 'ready' && st !== 'frei') return;
+              const mergedList = appData.zusammengeführteTische?.[tId] || [];
+              const label = mergedList.length > 0 ? [tId, ...mergedList].join(' + ') : tId;
+              existingLargeTables.push({
+                tischId: tId,
+                label,
+                room: rKey,
+                seats,
+                status: st
+              });
+            }
+          });
+        });
+        existingLargeTables.sort((a, b) => a.seats - b.seats);
+      }
+
+      let html = '';
+
+      if (minGuests > 0 && existingLargeTables.length > 0) {
+        html += `<div class="section-divider">Bereits stehende Tische im Plan (ab ${minGuests} Pers.)</div><div class="combo-list">`;
+        existingLargeTables.forEach(t => {
+          const isDirty = t.status === 'dreckig';
+          html += `
+            <div class="combo-card ${isDirty ? 'status-dirty' : 'status-ready'}">
+              <div class="combo-main">
+                <div class="combo-header-line">
+                  <span class="combo-tables">Tisch ${t.label}</span>
+                  <span class="badge-seats">👥 ${t.seats} Pers.</span>
+                  <span class="badge-room">${roomNames[t.room] || t.room}</span>
+                </div>
+                <div class="status-line ${isDirty ? 'text-yellow' : 'text-green'}">
+                  ${isDirty ? `⚠️ Tisch ${t.tischId} muss sauber gemacht werden` : '🟢 Steht bereits & ist frei'}
+                </div>
+              </div>
+              <div class="combo-actions">
+                <a class="btn btn-primary btn-small" href="index.html?room=${encodeURIComponent(t.room)}&table=${encodeURIComponent(t.tischId)}">👁️ Im Plan zeigen</a>
+              </div>
+            </div>
+          `;
+        });
+        html += `</div>`;
+      }
+
+      html += `<div class="section-divider">Vorgespeicherte Kombinationen (${combos.length})</div>`;
+
+      if (combos.length === 0) {
+        html += `<p style="font-size:13px; color:#94a3b8;">Keine passenden Kombinationen gefunden.</p>`;
+      } else {
+        html += `<div class="combo-list">`;
+        combos.forEach(c => {
+          const label = [c.mainTable, ...(c.addTables || [])].join(' + ');
+          const cardClass =
+            c.eval.state === 'ready' ? 'status-ready' :
+            c.eval.state === 'already_merged' ? 'status-active' :
+            c.eval.state === 'dirty' ? 'status-dirty' : 'status-blocked';
+
+          const textClass =
+            c.eval.state === 'ready' ? 'text-green' :
+            c.eval.state === 'already_merged' ? 'text-blue' :
+            c.eval.state === 'dirty' ? 'text-yellow' : 'text-red';
+
+          const pillsHtml = c.eval.tableDetails.map(td => {
+            const stLabel = td.status === 'frei' ? 'frei' : td.status === 'dreckig' ? 'dreckig' : td.status === 'belegt' ? 'belegt' : 'kombiniert';
+            if (td.status === 'merged') {
+              return `<button type="button" class="t-pill merged" title="Zum aktiven Tisch im Grundriss springen" onclick="jumpToCombinedTable('${td.id}', '${c.room}')">Tisch ${td.id} (${stLabel}) ↗</button>`;
+            }
+            return `<span class="t-pill ${td.status}">Tisch ${td.id} (${stLabel})</span>`;
+          }).join('');
+
+          html += `
+            <div class="combo-card ${cardClass}">
+              <div class="combo-main">
+                <div class="combo-header-line">
+                  <span class="combo-tables">${label}</span>
+                  <span class="badge-seats">👥 ${c.seats} Pers.</span>
+                  <span class="badge-room">${roomNames[c.room] || c.room}</span>
+                </div>
+                ${c.note ? `<div class="combo-note">${c.note}</div>` : ''}
+                <div class="status-line ${textClass}">${c.eval.statusText}</div>
+                <div class="table-pills">${pillsHtml}</div>
+              </div>
+              <div class="combo-actions">
+                ${c.eval.usable ? `
+                  <button class="btn btn-primary btn-small" type="button" onclick="combineAndOpenPlan('${c.id}')">
+                    ${c.eval.state === 'already_merged' ? '👁️ Im Plan zeigen' : '🔗 Kombinieren & zeigen'}
+                  </button>
+                ` : ''}
+                <button class="btn btn-small" type="button" onclick="editCombo('${c.id}')">✏️ Bearbeiten</button>
+                <button class="btn btn-danger btn-small" type="button" onclick="deleteCombo('${c.id}')">🗑️</button>
+              </div>
+            </div>
+          `;
+        });
+        html += `</div>`;
+      }
+
+      container.innerHTML = html;
+    };
+
+    renderCombosPage();
+  </script>
+</body>
+</html>
