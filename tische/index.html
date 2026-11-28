@@ -482,7 +482,7 @@
       '88': { x: 185, y: 250 }, '89': { x: 280, y: 250 }, '90': { x: 375, y: 250 }, '82': { x: 185, y: 425 }, '81': { x: 280, y: 425 },
       '80': { x: 375, y: 425 }, '1082': { x: 185, y: 525 }, '1081': { x: 280, y: 525 }, '1080': { x: 375, y: 525 }, '74': { x: 880, y: 500 },
       '73': { x: 880, y: 400 }, '72': { x: 880, y: 300 }, '70': { x: 804, y: 30 }, '71': { x: 904, y: 30 }, '91': { x: 470, y: 250 },
-      '86': { x: -5, y: 250 }, '87': { x: 90, y: 250 }, '92': { x: 470, y: 425 }, '83': {x: 90, y: 400 }, '85': { x: -5, y: 400 }, '84': { x: -5, y: 550 },
+      '86': { x: -5, y: 250 }, '87': { x: 90, y: 250 }, '92': { x: 470, y: 425 }, '83': { x: 90, y: 400 }, '85': { x: -5, y: 400 }, '84': { x: -5, y: 550 },
       '1083': { x: 90, y: 550 }
     };
     const saal3ObenDefaults = {
@@ -516,6 +516,12 @@
         'saal3-unten': saal3UntenDefaults,
         'saal3-buehne': saal3BuehneDefaults
       }[roomKey] || {};
+    }
+
+    function getStandardTableList(std) {
+      if (!std || !std.tables) return [];
+      const raw = Array.isArray(std.tables) ? std.tables : Object.values(std.tables);
+      return raw.map(id => String(id).trim()).filter(Boolean);
     }
 
     function getActiveRoomTables(roomKey) {
@@ -574,7 +580,8 @@
       const cleanId = String(tischId || '').trim();
       if (!cleanId || !appData.roomStandards || !appData.roomStandards[roomKey]) return;
       const std = appData.roomStandards[roomKey];
-      const stdTables = Array.isArray(std.tables) ? std.tables.map(id => String(id).trim()) : [];
+      const stdTables = getStandardTableList(std);
+      std.tables = stdTables;
       if (!stdTables.includes(cleanId)) return;
 
       std.positions = std.positions || {};
@@ -590,7 +597,7 @@
         appData.roomStandards[roomKey] = buildRoomStandardSnapshot(roomKey);
       }
       const std = appData.roomStandards[roomKey];
-      std.tables = std.tables || [];
+      std.tables = getStandardTableList(std);
       std.positions = std.positions || {};
       std.seats = std.seats || {};
       std.originSeats = std.originSeats || {};
@@ -609,7 +616,7 @@
       const cleanId = String(tischId || '').trim();
       if (!appData.roomStandards || !appData.roomStandards[roomKey]) return;
       const std = appData.roomStandards[roomKey];
-      std.tables = (std.tables || []).filter(id => String(id).trim() !== cleanId);
+      std.tables = getStandardTableList(std).filter(id => id !== cleanId);
       if (std.positions) delete std.positions[cleanId];
       if (std.seats) delete std.seats[cleanId];
       if (std.originSeats) delete std.originSeats[cleanId];
@@ -626,7 +633,7 @@
       errorMsg.style.display = 'none';
       const roomLabel = roomNames[activeRoom] || activeRoom;
       const std = appData.roomStandards && appData.roomStandards[activeRoom];
-      const stdTables = (std && Array.isArray(std.tables)) ? std.tables.map(id => String(id).trim()) : [];
+      const stdTables = getStandardTableList(std);
 
       title.textContent = `Standard – ${roomLabel}`;
 
@@ -843,8 +850,7 @@
       const suggestedTotalSeats = currentParentSeats + splitSeats;
 
       const seatsInput = prompt(
-        `Abgespaltenen Tisch ${splitTableId} entfernen und auf Ursprungstisch ${parentId} zurücksetzen.
-Wie viele Personen sollen an Tisch ${parentId} sitzen können?`,
+        `Abgespaltenen Tisch ${splitTableId} entfernen und auf Ursprungstisch ${parentId} zurücksetzen.\nWie viele Personen sollen an Tisch ${parentId} sitzen können?`,
         String(suggestedTotalSeats)
       );
       if (seatsInput === null) return;
@@ -1227,11 +1233,14 @@ Wie viele Personen sollen an Tisch ${parentId} sitzen können?`,
           if (!appData.tischPlaetze) appData.tischPlaetze = {};
           appData.ursprungsPlaetze[tischId] = val;
           appData.tischPlaetze[tischId] = val;
-          if (appData.roomStandards && appData.roomStandards[activeRoom] && (appData.roomStandards[activeRoom].tables || []).includes(tischId)) {
-            appData.roomStandards[activeRoom].originSeats = appData.roomStandards[activeRoom].originSeats || {};
-            appData.roomStandards[activeRoom].seats = appData.roomStandards[activeRoom].seats || {};
-            appData.roomStandards[activeRoom].originSeats[tischId] = val;
-            appData.roomStandards[activeRoom].seats[tischId] = val;
+          const std = appData.roomStandards && appData.roomStandards[activeRoom];
+          const stdTables = getStandardTableList(std);
+          if (std && stdTables.includes(tischId)) {
+            std.tables = stdTables;
+            std.originSeats = std.originSeats || {};
+            std.seats = std.seats || {};
+            std.originSeats[tischId] = val;
+            std.seats[tischId] = val;
           }
           saveToFirebase();
           closeModal();
@@ -1469,18 +1478,41 @@ Wie viele Personen sollen an Tisch ${parentId} sitzen können?`,
 
     window.openRestoreModal = function() {
       const savedStd = appData.roomStandards && appData.roomStandards[activeRoom];
-      const msg = savedStd
+      const stdTables = getStandardTableList(savedStd);
+      const hasValidStd = Boolean(savedStd && stdTables.length > 0);
+      const msg = hasValidStd
         ? "Möchtest du diesen Raum auf deinen gespeicherten Standard zurücksetzen? Positionen, Plätze und Tische werden auf den Raum-Standard gesetzt."
         : "Möchtest du das Standardlayout für diesen Raum wiederherstellen? Alle Positionen und Custom-Tische werden zurückgesetzt.";
 
       if (confirm(msg)) {
         saveStateForUndo();
-        appData.zusammengeführteTische = {};
-        appData.customMergedSeats = {};
-        appData.gespalteneTische = {};
 
-        if (savedStd && Array.isArray(savedStd.tables)) {
-          const stdTables = savedStd.tables.map(id => String(id).trim()).filter(Boolean);
+        // Nur Tische dieses Raumes aus Zusammenführungen und Spaltungen bereinigen
+        const roomTablePool = new Set([
+          ...(defaultTablesConfig[activeRoom] || []).map(id => String(id).trim()),
+          ...((appData.customTische && appData.customTische[activeRoom]) || []).map(id => String(id).trim()),
+          ...stdTables
+        ]);
+
+        if (appData.zusammengeführteTische) {
+          Object.keys(appData.zusammengeführteTische).forEach(mainId => {
+            if (roomTablePool.has(String(mainId).trim())) {
+              delete appData.zusammengeführteTische[mainId];
+              if (appData.customMergedSeats) delete appData.customMergedSeats[mainId];
+            }
+          });
+        }
+
+        if (appData.gespalteneTische) {
+          Object.keys(appData.gespalteneTische).forEach(splitId => {
+            const parentId = String(appData.gespalteneTische[splitId] || '').trim();
+            if (roomTablePool.has(String(splitId).trim()) || roomTablePool.has(parentId)) {
+              delete appData.gespalteneTische[splitId];
+            }
+          });
+        }
+
+        if (hasValidStd) {
           const baseList = (defaultTablesConfig[activeRoom] || []).map(id => String(id).trim());
 
           appData.deletedBaseTische = (appData.deletedBaseTische || []).filter(id => !baseList.includes(id));
@@ -1513,7 +1545,7 @@ Wie viele Personen sollen an Tisch ${parentId} sitzen können?`,
             }
           });
         } else {
-          appData.deletedBaseTische = appData.deletedBaseTische.filter(id => !defaultTablesConfig[activeRoom]?.includes(id));
+          appData.deletedBaseTische = (appData.deletedBaseTische || []).filter(id => !defaultTablesConfig[activeRoom]?.includes(id));
           appData.customTische[activeRoom] = [];
           delete appData.tischPositionen[activeRoom];
         }
@@ -1883,8 +1915,7 @@ Wie viele Personen sollen an Tisch ${parentId} sitzen können?`,
           subBtn.onclick = (e) => {
             e.stopPropagation();
             let suggestedNum = "10" + tischId;
-            let newTableName = prompt(`Neuen Tisch abspalten von Tisch ${tischId}.
-Gewünschte Nummer eingeben (z.B. 10${tischId}, 20${tischId}):`, suggestedNum);
+            let newTableName = prompt(`Neuen Tisch abspalten von Tisch ${tischId}.\nGewünschte Nummer eingeben (z.B. 10${tischId}, 20${tischId}):`, suggestedNum);
 
             if (!newTableName || !newTableName.trim()) return;
             newTableName = newTableName.trim();
@@ -1899,8 +1930,7 @@ Gewünschte Nummer eingeben (z.B. 10${tischId}, 20${tischId}):`, suggestedNum);
             let defaultNewSeats = currentSeats === 4 ? 2 : Math.max(1, Math.floor(currentSeats / 2));
 
             let newSeatsInput = prompt(
-              `Splitten von Tisch ${tischId} (Standard 2 - 2 bei 4er-Tisch):
-Wie viele Plätze soll der NEUE Tisch ${newTableName} bekommen?`,
+              `Splitten von Tisch ${tischId} (Standard 2 - 2 bei 4er-Tisch):\nWie viele Plätze soll der NEUE Tisch ${newTableName} bekommen?`,
               String(defaultNewSeats)
             );
             if (newSeatsInput === null) return;
